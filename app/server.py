@@ -372,11 +372,12 @@ GEN_ICONS = ("music", "doc", "cal", "bell", "bot", "ppl", "case", "clock", "fold
 
 
 SURROGATE = re.compile(r"[\ud800-\udfff]")  # a lone surrogate (from a model or a request) can't be encoded as UTF-8
+CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # C0 (tab, newline, NUL, ESC...), DEL and C1 controls: not printable text
 
 
 def one_line(s, n):
     """Text as one line, cut to n characters: a newline would start a new frontmatter key or a new row."""
-    return " ".join(SURROGATE.sub("", s).splitlines())[:n].strip() if isinstance(s, str) else ""
+    return CONTROL.sub(" ", " ".join(SURROGATE.sub("", s).splitlines()))[:n].strip() if isinstance(s, str) else ""
 
 
 def voice_requests():

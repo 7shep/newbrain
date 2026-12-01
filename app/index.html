@@ -1206,9 +1206,15 @@ $("tilePicks").onclick = e => {
 $("savedPanels").onclick = async e => {  // Pin to board, or Delete, for a panel Ask saved
   const b = e.target.closest("button"); if (!b) return;
   b.disabled = true;
+  const from = "t:" + (b.dataset.pin || b.dataset.del).slice(6, -3);  // tiles/view-x.md → the key an open Ask view holds
   try {
-    if (b.dataset.pin) { await api("/api/pin", { path: b.dataset.pin }); toast("Pinned to the board"); }
+    let to = null;  // the key after a pin: tiles/pin-*.md, same formula as pinPanels
+    if (b.dataset.pin) { to = "t:" + (await api("/api/pin", { path: b.dataset.pin })).path.slice(6, -3); toast("Pinned to the board"); }
     else { await api("/api/saved-panel", { action: "delete", path: b.dataset.del }); toast("Deleted saved panel"); }
+    if (view.mode === "ask" && (view.panels || []).some(p => p.key === from)) {  // keep an open Ask view in step, or its Pin button posts a dead path
+      view.panels = to ? view.panels.map(p => p.key === from ? { ...p, key: to, pinned: true } : p) : view.panels.filter(p => p.key !== from);
+      renderBoard("load");
+    }
     await load("act"); drawSettings();
   } catch (err) { toast(err.message, false, 6000); b.disabled = false; }
 };

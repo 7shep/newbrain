@@ -294,6 +294,27 @@ class ViewTest(unittest.TestCase):
         self.assertEqual(len(self.view_files()), 2)
         self.assertNotIn("view-tile.md", self.view_files())
 
+    def test_r4_control_characters_in_a_composed_title_are_not_saved(self):
+        status, _ = self.ask(ITEMS, [{"key": None, "tile": dict(EXAMS, title="Exams\x07Calc")}])
+        self.assertEqual(status, 200)
+        (path,) = glob.glob(os.path.join(self.tmp, "tiles", "view-*.md"))
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        self.assertNotIn("\x07", text)
+        meta, _ = build.parse_frontmatter(text)
+        self.assertEqual(meta["title"], "Exams Calc")
+
+
+class OneLineTest(unittest.TestCase):
+    def test_controls_become_spaces_and_letters_keep_their_order(self):
+        out = server.one_line("a\tb\x00c\x1bd\x7fe\x85f", 50)
+        for ch in "\t\x00\x1b\x7f\x85":
+            self.assertNotIn(ch, out)
+        self.assertRegex(out, r"a\s*b\s*c\s*d\s*e\s*f")
+
+    def test_ordinary_text_passes_unchanged(self):
+        self.assertEqual(server.one_line("Café · 🚀", 50), "Café · 🚀")
+
 
 if __name__ == "__main__":
     unittest.main()
