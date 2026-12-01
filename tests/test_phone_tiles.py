@@ -48,7 +48,7 @@ class PhoneTilesTest(unittest.TestCase):
 
     def run_asks(self, asks):
         p = subprocess.run([sys.executable, "-c", CODE, str(BRAIN / "app"), self.notes],
-                           input=json.dumps({"asks": asks}, ensure_ascii=False), capture_output=True,
+                           input=json.dumps({"asks": asks}), capture_output=True,  # ASCII: a lone surrogate travels as \ud800
                            text=True, encoding="utf-8", timeout=180)
         self.assertEqual(p.returncode, 0, p.stderr[-2000:])
         return [json.loads(line[len("RESULT "):]) for line in p.stdout.splitlines() if line.startswith("RESULT ")]
@@ -114,6 +114,19 @@ class PhoneTilesTest(unittest.TestCase):
         self.assertNotIn("tile", entries[0])
         self.assertEqual(entries[0]["a"], "old answer")
         self.assertIsNotNone(entries[1]["tile"])
+
+    def test_lone_surrogate_in_a_reply_keeps_the_saved_answers(self):
+        os.makedirs(os.path.join(self.notes, "phone"))
+        old = [{"id": "old", "q": "old question", "a": "old answer", "tier": "everyday", "at": "2026-01-01T00:00:00"}]
+        with open(os.path.join(self.notes, "phone", "answers.json"), "w", encoding="utf-8") as f:
+            json.dump(old, f)
+        results = self.run_asks([{"body": {"id": "a1", "text": "q\ud800"},
+                                  "reply": {"answer": "ok\ud800done", "capture": "note\ud800", "tile": None}}])
+        self.assertEqual(results, ["ok"])
+        entries = self.entries()
+        self.assertEqual([e["a"] for e in entries], ["old answer", "okdone"])
+        self.assertEqual(entries[1]["q"], "q")
+        self.assertEqual(glob.glob(os.path.join(self.notes, "**", "*.tmp"), recursive=True), [])
 
 
 class PhoneKeepTest(unittest.TestCase):

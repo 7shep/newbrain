@@ -139,7 +139,7 @@ def answer_asks():
 
 def act_ask(body):
     """Answer through Claude; the host saves any requested capture and the last 20 answers."""
-    text = " ".join(str(body.get("text") or "").split())[:2000]
+    text = server.SURROGATE.sub("", " ".join(str(body.get("text") or "").split()))[:2000]
     if not text:
         raise ValueError("empty")
     try:
@@ -152,6 +152,8 @@ def act_ask(body):
         if len(matching) != 1:
             raise ValueError("missing or duplicate answer")
         reply, capture, tile = validate_answer(matching[0])
+        # a lone surrogate in a model reply can't be written as UTF-8; drop it rather than lose the answer
+        reply, capture = server.SURROGATE.sub("", reply), capture and server.SURROGATE.sub("", capture)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         raise ValueError("Claude did not return a valid answer for this question; check the voice step") from None
     if capture:
@@ -170,9 +172,7 @@ def act_ask(body):
             answers = json.load(f)
     answers = (answers + [{"id": body.get("id"), "q": text, "a": reply, "tier": matching[0].get("tier"),
                           "tile": tile_rel, "at": datetime.datetime.now().isoformat(timespec="seconds")}])[-20:]
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(answers, f, ensure_ascii=False)
+    server.write("phone/answers.json", json.dumps(answers, ensure_ascii=False))  # atomic: a failed write keeps the old file
 
 
 ACTIONS = {
