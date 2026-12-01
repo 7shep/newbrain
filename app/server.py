@@ -1047,10 +1047,11 @@ def claude_json(model, effort, system, payload, schema, timeout=180):
 
 def ask_context():
     projects = os.path.join(NOTES, "projects")
-    paths = ["INDEX.md", "now.md"]
+    # the notes behind the built-in panels too, so an answer can see what a panel shows (e.g. the tracker's dates)
+    paths = ["INDEX.md", "now.md", "nudges.md", "ideas.md", "internships/tracker.md"]
     if os.path.isdir(projects):
         paths += sorted("projects/" + f for f in os.listdir(projects) if f.endswith(".md"))
-    return {rel: read(rel) for rel in paths if safe_rel(rel)}
+    return {rel: text for rel in paths if safe_rel(rel) for text in [read(rel)] if text}
 
 
 def clean_items(items, cap=40):

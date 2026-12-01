@@ -305,6 +305,19 @@ class ViewTest(unittest.TestCase):
         self.assertEqual(meta["title"], "Exams Calc")
 
 
+class AskContextTest(unittest.TestCase):
+    def test_the_internship_tracker_is_sent_and_missing_notes_are_skipped(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        os.makedirs(os.path.join(tmp, "internships"))
+        with open(os.path.join(tmp, "internships", "tracker.md"), "w", encoding="utf-8") as f:
+            f.write("| Company | Applied |\n|---|---|\n| Acme | 2026-10-21 |\n")
+        with patch.object(server, "NOTES", tmp):
+            ctx = server.ask_context()
+        self.assertIn("2026-10-21", ctx["internships/tracker.md"])
+        self.assertNotIn("nudges.md", ctx)
+
+
 class OneLineTest(unittest.TestCase):
     def test_controls_become_spaces_and_letters_keep_their_order(self):
         out = server.one_line("a\tb\x00c\x1bd\x7fe\x85f", 50)
