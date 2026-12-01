@@ -366,8 +366,10 @@ anytime.
 ### Phone voice questions
 
 Hold the mic, speak, and release to ask your notes a question; supported browsers read the answer aloud.
-The queue still goes through the private notes repo. Only `INDEX.md`, `now.md`, and project Markdown pages are
-supplied as question context, and the model gets no tools.
+The queue still goes through the private notes repo. `INDEX.md`, `now.md`, the nudges, ideas, internship tracker and
+project pages are supplied as question context; the model can look up any other note with read-only Read, Grep and
+Glob, confined to the notes folder (no edits, commands or network; `.env*`, `calendar_sources.json`, `.git`, `.brain`
+and the raw history exports are hidden).
 
 Each question goes to the lightest model that can handle it. A quick Haiku call sorts the queued questions first:
 
@@ -380,7 +382,7 @@ Each question goes to the lightest model that can handle it. A quick Haiku call 
 Questions in the same tier share one call, and a question the sorter misses goes to Sonnet. The tiers and their
 models live in `TIERS` at the top of `app/phone.py`.
 
-Answers run on your Claude plan, not an API key: each call is a headless `claude -p` with no tools, so it counts
+Answers run on your Claude plan, not an API key: each call is a headless `claude -p` with read-only note tools, so it counts
 toward your plan's usage like any Claude Code session. To enable them while your laptop is off, run
 `claude setup-token` once, then add the token it prints as a `CLAUDE_CODE_OAUTH_TOKEN` repository secret in the
 private notes repo and copy the updated [workflow template](docs/notes-workflow.yml) there. The workflow checks out
@@ -409,15 +411,16 @@ When voice-controls is set up in `voice-controls/` next to `app/` (or at `BRAIN_
 the top bar starts and stops its listener. It turns the listener on when the page opens, unless you last switched it
 off in that browser.
 
-**Ask your notes** rebuilds the page around your question: Claude (Haiku, about 5 seconds) writes a short answer and
+**Ask your notes** rebuilds the page around your question: Claude (Haiku, a few seconds, longer when it looks things up) writes a short answer and
 picks up to eight panels, reusing existing ones or composing new ones. Each composed panel is saved as `tiles/view-*.md`
 and reused by later questions; when a question reuses a saved panel, it is refreshed from today's notes. Saved panels
 show only in Ask views (never Today, All panels or the phone), and the newest 40 are kept. **Pin to board** moves a saved
 panel to `tiles/pin-*.md`, which shows on the board and is never pruned. Settings → Saved panels lists the saved panels,
 with Pin to board and Delete. **Arrange** sends your
 current tiles and notes to Claude (Sonnet), which re-scores them for today (with a short reason on each) and may
-compose up to two new tiles that combine things across sections, such as an exam-week tile. All of these run headless
-`claude -p` with no tools, using the same notes as voice questions, and count toward your Claude plan.
+compose up to two new tiles that combine things across sections, such as an exam-week tile. Arrange runs headless
+`claude -p` with no tools. Ask and voice questions can read any note in the notes folder (read-only: Read, Grep and Glob,
+confined to that folder, with no edits, commands or network). All of these count toward your Claude plan.
 
 Generated tiles are ordinary `tiles/*.md` files, so they show on the phone too (in tiles layout), along with today's
 scores from `claude/board.json`. Each Arrange replaces the previous generated tiles, and the newest three phone ask

@@ -166,7 +166,7 @@ def run(command, **kw):
     flag = lambda name: command[command.index(name) + 1]
     calls.append({"model": flag("--model"), "effort": flag("--effort"), "tools": flag("--tools"),
                   "ids": [q["id"] for q in json.loads(kw["input"])["questions"]]})
-    assert "\n" not in flag("--system-prompt") and kw["cwd"] != phone.NOTES
+    assert "\n" not in flag("--system-prompt") and kw["cwd"] == phone.NOTES
     qs = json.loads(kw["input"])["questions"]
     if json.loads(flag("--json-schema"))["required"] == ["tiers"]:
         out = {"tiers": [{"id": "q1", "tier": "everyday"}, {"id": "q2", "tier": "coding"},
@@ -183,10 +183,10 @@ print(json.dumps({"answers": answers, "calls": calls}))
         self.assertEqual(result.returncode, 0, result.stderr)
         out = json.loads(result.stdout.strip().splitlines()[-1])
         self.assertEqual(out["calls"], [
-            {"model": "haiku", "effort": "low", "tools": "", "ids": ["q1", "q2", "q3", "q4"]},
-            {"model": "haiku", "effort": "low", "tools": "", "ids": ["q1"]},
-            {"model": "sonnet", "effort": "medium", "tools": "", "ids": ["q2", "q4"]},
-            {"model": "opus", "effort": "high", "tools": "", "ids": ["q3"]}])
+            {"model": "haiku", "effort": "low", "tools": "Read,Grep,Glob", "ids": ["q1", "q2", "q3", "q4"]},
+            {"model": "haiku", "effort": "low", "tools": "Read,Grep,Glob", "ids": ["q1"]},
+            {"model": "sonnet", "effort": "medium", "tools": "Read,Grep,Glob", "ids": ["q2", "q4"]},
+            {"model": "opus", "effort": "high", "tools": "Read,Grep,Glob", "ids": ["q3"]}])
         self.assertEqual({a["id"]: a["tier"] for a in out["answers"]},
                          {"q1": "everyday", "q2": "coding", "q4": "coding", "q3": "intense"})
 
