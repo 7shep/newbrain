@@ -391,17 +391,22 @@ queue run (`python3 app/phone.py personal-notes`) uses your existing Claude Code
 
 When an answer is a list, schedule or comparison, it also comes back as a tile on the board (see below).
 
-### Arrange and Ask your notes (generative tiles)
+### Today, Ask your notes, and Arrange (generative views)
 
-Two desktop controls let Claude shape the board. **Arrange** sends your current tiles and notes to Claude, which
-re-scores them for today (with a short reason on each) and may compose up to two new tiles that combine things across
-sections, such as an exam-week tile. **Ask your notes** answers a question in text; when the answer has several items,
-it also adds an ask tile. Both run headless `claude -p` on Sonnet with no tools, using the same notes as voice
-questions, and count toward your Claude plan.
+The desktop opens on **Today**: a card for what you have going on today (the brief line, or today's tasks and events,
+or the next few upcoming items on a quiet day) plus the five most important panels. **All panels** shows the full
+board. Press `/` to focus the ask bar and Esc to return to Today.
+
+**Ask your notes** rebuilds the page around your question: Claude (Haiku, about 5 seconds) writes a short answer and
+picks up to eight panels, reusing existing ones or composing new ones. These views are temporary and write nothing;
+**Pin new panels** saves the composed ones as `tiles/pin-*.md`, which are never pruned. **Arrange** sends your
+current tiles and notes to Claude (Sonnet), which re-scores them for today (with a short reason on each) and may
+compose up to two new tiles that combine things across sections, such as an exam-week tile. All of these run headless
+`claude -p` with no tools, using the same notes as voice questions, and count toward your Claude plan.
 
 Generated tiles are ordinary `tiles/*.md` files, so they show on the phone too (in tiles layout), along with today's
-scores from `claude/board.json`. Each Arrange replaces the previous generated tiles, and the newest three ask tiles
-are kept; delete a tile's `generated:` line to keep it. Your saved tile order and hidden tiles always win over
+scores from `claude/board.json`. Each Arrange replaces the previous generated tiles, and the newest three phone ask
+tiles are kept; delete a tile's `generated:` line to keep it. Your saved tile order and hidden tiles always win over
 Claude's scores. Model output is written only as plain-text tile fields: never as HTML, never a `refresh:` command,
 and never outside `tiles/`. See [FORMATS.md](FORMATS.md) for the tile format.
 

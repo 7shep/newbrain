@@ -193,7 +193,7 @@ const heroOf = it => it.hero || { headline: it.summary || it.title, side: (it.ev
 function heroPx(it, w, phone, cover) {
   const h = heroOf(it), fs = Math.min(52, Math.max(28, w * .06)), inner = w - 52, side = cover === "short" ? [] : h.side, two = !phone && inner > 560 && side.length;
   const hw = two ? inner * .6 - 14 : inner, sw = two ? inner * .4 - 14 : inner;
-  const left = 30 + Math.ceil(h.headline.replace(/\*/g, "").length * fs * .5 / hw) * fs + (cover === "long" && h.dek ? Math.ceil(h.dek.length * 7.4 / hw) * 21 + 8 : 0);
+  const left = 30 + Math.ceil(h.headline.replace(/\*/g, "").length * fs * .5 / hw) * fs + ((cover === "long" || h.keepDek) && h.dek ? Math.ceil(h.dek.length * 7.4 / hw) * 21 + 8 : 0);
   const sideH = side.reduce((s, t) => s + Math.ceil(t.length * 7.2 / sw) * 20 + 12, 0);
   return 62 + (two ? Math.max(left, sideH + 24) : left + sideH) + (h.acts.length ? 54 : 10);
 }
@@ -339,7 +339,7 @@ function renderPart(it, role, box, o) {
     const h = heroOf(it), cover = o.cover || "medium";
     return `<div class="bt-hmain">${head}<h3 class="bt-hl">${esc(h.headline).replace(/\*(.+?)\*/g, "<i>$1</i>")}</h3>`
       + (cover !== "short" && h.side.length ? `<div class="bt-side">${h.side.map(s => `<div>${esc(s)}</div>`).join("")}</div>` : "")
-      + (cover === "long" && h.dek ? `<p class="bt-dek">${esc(h.dek)}</p>` : "") + `</div>`
+      + ((cover === "long" || h.keepDek) && h.dek ? `<p class="bt-dek">${esc(h.dek)}</p>` : "") + `</div>`
       + (h.acts.length ? `<div class="bt-acts">${h.acts.map((a, i) => `<button class="bt-btn${i ? " ghost" : ""}" data-act="${esc(a.act)}" data-arg="${esc(a.arg ?? "")}">${esc(a.label)}</button>`).join("")}</div>` : "");
   }
   if (it.cleared) return `${head}<div class="bt-clear">✓ All clear</div>`;

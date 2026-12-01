@@ -199,7 +199,7 @@ class GenTilesTest(unittest.TestCase):
             self.assertEqual(self.post("/api/board", {"items": "x"})[0], 400)
             self.assertEqual(self.post("/api/board", {"items": [{"key": "k%d" % i} for i in range(41)]})[0], 400)
             self.assertEqual(self.post("/api/board", {"items": [{"key": "k" * 61}]})[0], 400)
-            self.assertEqual(self.post("/api/ask", {"q": "x"}, token=False)[0], 403)
+            self.assertEqual(self.post("/api/view", {"q": "x", "items": []}, token=False)[0], 403)
         call.assert_not_called()
 
     # i. state() carries only today's board
@@ -220,39 +220,6 @@ class GenTilesTest(unittest.TestCase):
                 board = json.loads(result.stdout.strip().splitlines()[-1])
                 self.assertEqual(board, json.loads(text) if expect else None)
 
-    # j. ask
-    def test_ask_writes_a_tile_only_when_the_answer_has_one(self):
-        self.serve()
-        with patch.object(server, "claude_json", return_value={"answer": "Nothing yet.", "tile": None}):
-            self.assertEqual(self.post("/api/ask", {"q": "anything?"}), (200, {"answer": "Nothing yet.", "tile": None}))
-        self.assertEqual(self.tiles("ask-*.md"), [])
-        tile = {"title": "Exams", "icon": "cal", "summary": "", "count": "", "rows": [["Calc", "Mon"]]}
-        with patch.object(server, "claude_json", return_value={"answer": "Calc on Monday.", "tile": tile}):
-            status, data = self.post("/api/ask", {"q": "what are my exams?"})
-        self.assertEqual(status, 200)
-        self.assertRegex(data["tile"], r"^tiles/ask-\d+-exams\.md$")
-        self.assertEqual(self.tiles("ask-*.md"), [os.path.basename(data["tile"])])
-        self.assertIn("Asked: what are my exams?", self.read(data["tile"]))
-
-    def test_ask_keeps_the_three_newest_tiles(self):
-        self.serve()
-        tile = {"title": "Question", "icon": "doc", "summary": "", "count": "", "rows": [["a", "b"]]}
-        for i in range(5):
-            with patch.object(server, "claude_json", return_value={"answer": "ok", "tile": tile}):
-                self.assertEqual(self.post("/api/ask", {"q": "q%d" % i})[0], 200)
-        self.assertEqual(len(self.tiles("ask-*.md")), 3)
-
-    def test_ask_rejects_empty_questions_and_writes_nothing_when_claude_fails(self):
-        self.serve()
-        with patch.object(server, "claude_json") as call:
-            self.assertEqual(self.post("/api/ask", {"q": "  "})[0], 400)
-            self.assertEqual(self.post("/api/ask", {"q": 5})[0], 400)
-        call.assert_not_called()
-        with patch.object(server, "claude_json", side_effect=ValueError("Claude voice answer failed")):
-            status, _ = self.post("/api/ask", {"q": "x"})
-        self.assertEqual(status, 502)
-        self.assertEqual(self.tiles("ask-*.md"), [])
-
     def by_path(self, rel):
         return next(t for t in server.custom_tiles() if t["path"] == rel)
 
@@ -267,7 +234,7 @@ class GenTilesTest(unittest.TestCase):
         for case in cases:
             with self.subTest(case=case):
                 with patch.object(server.subprocess, "run", **case):
-                    status, data = self.post("/api/ask", {"q": "x"})
+                    status, data = self.post("/api/view", {"q": "x", "items": []})
                 self.assertEqual(status, 502)
                 self.assertNotIn("voice", data["error"].lower())
                 self.assertEqual(self.tiles("ask-*.md"), [])

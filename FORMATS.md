@@ -92,8 +92,9 @@ refresh: ./update.sh  # optional; runs only if listed in ~/.config/brain/refresh
 ---
 - CISC 235 quiz · Tue 10:00
 ```
-Brain writes `tiles/gen-*.md` (Arrange) and `tiles/ask-*.md` (Ask your notes) with `generated:` and `source:`.
-It replaces earlier `gen-` tiles on each Arrange and keeps the newest 3 `ask-` tiles. **Delete the `generated:` line
+Brain writes `tiles/gen-*.md` (Arrange), `tiles/ask-*.md` (phone voice answers) and `tiles/pin-*.md` (panels pinned
+from an Ask view) with `generated:` and `source:`. It replaces earlier `gen-` tiles on each Arrange, keeps the newest
+3 `ask-` tiles, and never prunes `pin-` tiles. **Delete the `generated:` line
 to keep one.** Generated tiles never get a `refresh:` key.
 
 ## `claude/board.json` — today's Arrange (written by Brain, don't edit)

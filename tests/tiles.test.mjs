@@ -226,3 +226,10 @@ test("board why text is escaped wherever it is shown", () => {
     assert.match(h, /&lt;img/, `${role} shows the text`);
   }
 });
+
+test("a hero with keepDek shows its dek on any cover length, escaped", () => {
+  const it = { key: "answer", title: "A", icon: "spark", score: 100, rows: [], hero: { headline: "Plan", side: [], dek: "Answer <b>text</b>", acts: [] } };
+  assert.ok(!/bt-dek/.test(T.renderPart(it, "hero", { w: 700, h: 300 }, { cover: "medium" })), "plain hero hides dek off long covers");
+  const h = T.renderPart({ ...it, hero: { ...it.hero, keepDek: true } }, "hero", { w: 700, h: 300 }, { cover: "medium" });
+  assert.match(h, /bt-dek">Answer &lt;b&gt;text&lt;\/b&gt;/);
+});
