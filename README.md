@@ -401,7 +401,13 @@ With [voice-controls](https://github.com/7shep/voice-controls) running, the open
 "Hey Claude, show me …" (or "pull up …") asks, "pin that" pins the new panels, and "go back" / "all panels" switch
 views. voice-controls drops each request in `~/.config/brain/voice.json` (override with `BRAIN_VOICE_QUEUE`); the page
 polls `GET /api/voice`, which consumes requests once and ignores any older than a minute. Keep the Brain tab visible
-(another monitor is fine): background tabs are throttled and may miss a request.
+(another monitor is fine): background tabs are throttled and may miss a request. With `"default_route": "brain"` in
+voice-controls' config, every request goes to the page ("agent …" still starts an agent, whose result shows under the
+ask bar), and `"speak": false` keeps it silent.
+
+When voice-controls is set up in `voice-controls/` next to `app/` (or at `BRAIN_VOICE_CONTROLS`), a **mic button** in
+the top bar starts and stops its listener. It turns the listener on when the page opens, unless you last switched it
+off in that browser.
 
 **Ask your notes** rebuilds the page around your question: Claude (Haiku, about 5 seconds) writes a short answer and
 picks up to eight panels, reusing existing ones or composing new ones. These views are temporary and write nothing;

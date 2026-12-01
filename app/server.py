@@ -53,7 +53,8 @@ TOKEN = secrets.token_urlsafe(24)
 CLAUDE_PROJECTS = os.path.expanduser("~/.claude/projects")
 LOCK = threading.RLock()
 VOICE_QUEUE = os.environ.get("BRAIN_VOICE_QUEUE") or os.path.expanduser("~/.config/brain/voice.json")  # written by voice-controls
-VOICE_CMDS = {"view", "pin", "today", "all"}
+VOICE_CMDS = {"view", "pin", "today", "all", "done"}  # done: a voice agent's result, shown under the ask bar
+VOICE_DIR = os.environ.get("BRAIN_VOICE_CONTROLS") or os.path.join(os.path.dirname(HERE), "voice-controls")
 
 
 def clubkit_tools():
@@ -402,10 +403,56 @@ def voice_requests():
         if isinstance(at, bool) or not isinstance(at, (int, float)) or not now - 60 <= at <= now + 5:
             continue
         q = one_line(r.get("q"), 300)
-        if r["cmd"] == "view" and not q:
+        if r["cmd"] in ("view", "done") and not q:
             continue
         kept.append((at, {"id": r["id"], "cmd": r["cmd"], "q": q}))
     return [x for _, x in sorted(kept, key=lambda t: t[0])]
+
+
+def voice_python(windowless=False):
+    """voice-controls' own venv Python, or None when it isn't set up next to Brain (or at BRAIN_VOICE_CONTROLS)."""
+    exe = (os.path.join(".venv", "Scripts", "pythonw.exe" if windowless else "python.exe") if os.name == "nt"
+           else os.path.join(".venv", "bin", "python"))
+    path = os.path.join(VOICE_DIR, exe)
+    return path if os.path.exists(path) and os.path.exists(os.path.join(VOICE_DIR, "voice.py")) else None
+
+
+def voice_listening():
+    """True while a listener holds voice.lock (voice.py's single-instance lock), tested the way voice.py takes it."""
+    try:
+        f = open(os.path.join(VOICE_DIR, "voice.lock"), "a")
+    except OSError:
+        return False
+    try:
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(f, fcntl.LOCK_UN)
+        return False
+    except OSError:
+        return True
+    finally:
+        f.close()
+
+
+def voice_listener(on):
+    """Start or stop the voice-controls listener (the mic button). Runs only voice-controls' fixed commands."""
+    py = voice_python(windowless=on)
+    if not py:
+        raise ValueError("voice-controls isn't set up next to Brain")
+    script = os.path.join(VOICE_DIR, "voice.py")
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    if on and not voice_listening():
+        subprocess.Popen([py, script], cwd=VOICE_DIR, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, creationflags=flags | getattr(subprocess, "DETACHED_PROCESS", 0),
+                         start_new_session=os.name != "nt")
+    elif not on:
+        subprocess.run([py, script, "--stop"], cwd=VOICE_DIR, capture_output=True, timeout=30, creationflags=flags)
+    return on
 
 
 def clean_tile(spec):
@@ -1046,7 +1093,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 publish_graph_if_rebuilt()  # one stat() per poll; publishes only after a graphify rebuild
                 return self.send(200, {**s, "sync": {"on": SYNC.enabled(), "error": SYNC.error}})
             if url.path == "/api/voice":
-                return self.send(200, {"requests": voice_requests()})
+                return self.send(200, {"requests": voice_requests(), "listener": bool(voice_python()),
+                                       "listening": voice_listening()})
             if url.path == "/api/study":
                 with LOCK:
                     return self.send(200, study_state())
@@ -1178,6 +1226,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.view(self.body())
             if path == "/api/pin":
                 return self.pin(self.body())
+            if path == "/api/voice/listener":  # the mic button: start or stop voice-controls
+                body = self.body()
+                try:
+                    return self.send(200, {"listening": voice_listener(isinstance(body, dict) and body.get("on") is True)})
+                except (ValueError, OSError, subprocess.SubprocessError) as e:
+                    return self.send(400, {"error": str(e)})
             with LOCK:
                 if path == "/api/file":
                     code, out = file_put(self.body())
