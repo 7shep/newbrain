@@ -53,10 +53,10 @@ def load_notes():
             if not fn.endswith(".md") or fn == "INDEX.md":
                 continue
             full = os.path.join(dirpath, fn)
-            rel = os.path.relpath(full, NOTES)
+            rel = os.path.relpath(full, NOTES).replace(os.sep, "/")  # "/" on Windows too: INDEX.md links and path checks
             with open(full, encoding="utf-8", errors="replace") as f:
                 meta, body = parse_frontmatter(f.read())
-            top = rel.split(os.sep)[0] if os.sep in rel else ""
+            top = rel.split("/")[0] if "/" in rel else ""
             kind = {"sessions": "session", "projects": "project"}.get(top, "note")
             mtime = datetime.date.fromtimestamp(os.path.getmtime(full)).isoformat()
             docs.append({
@@ -84,7 +84,7 @@ def decisions_due(notes, today):
             m = re.search(r"check-by:\s*(\d{4}-\d{2}-\d{2})", line)
             if line.startswith("- ") and m and m.group(1) <= today:
                 what = re.sub(r"\*\*|\s*\(?check-by:[^)]*\)?\s*$", "", line[2:]).strip()
-                out.append({"what": what, "check_by": m.group(1), "path": os.path.relpath(path, notes)})
+                out.append({"what": what, "check_by": m.group(1), "path": os.path.relpath(path, notes).replace(os.sep, "/")})
     return sorted(out, key=lambda d: d["check_by"])
 
 

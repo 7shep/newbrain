@@ -22,7 +22,7 @@ class DecisionsDueTest(unittest.TestCase):
                     "## Superseded decisions\n- ~~Sidebar~~ check-by: 2026-01-01 (superseded by 2026-10-02)\n")
         due = build.decisions_due(d, "2026-10-22")
         self.assertEqual([(x["what"], x["check_by"], x["path"]) for x in due],
-                         [("2026-10-02: One-page dashboard.", "2026-10-20", os.path.join("projects", "brain.md"))])
+                         [("2026-10-02: One-page dashboard.", "2026-10-20", "projects/brain.md")])
         self.assertEqual(len(build.decisions_due(d, "2026-11-22")), 2)
 
 
