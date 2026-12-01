@@ -363,18 +363,6 @@ The key stays on your phone only. The app's code is public and holds no notes. Y
 anytime.
 <br clear="right">
 
-### Morning notification on your phone (Discord)
-
-The Action can send a Discord message each morning (about 8am Toronto) so your phone gets a push even with your PC off.
-It lists nudges that are overdue or due today, then today's event titles from `now.md`'s Upcoming section. Nothing is
-sent on days with nothing due or scheduled. Discord sees that text, and nothing else from your notes.
-
-1. Create a webhook in a private Discord server you own: Server Settings → Integrations → Webhooks → New Webhook → Copy URL.
-2. Store it as a secret in your notes repo (it prompts for the value; never commit it):
-   `gh secret set BRAIN_DISCORD_WEBHOOK -R <owner>/<notes-repo>`
-3. Copy the updated [`docs/notes-workflow.yml`](docs/notes-workflow.yml) to `.github/workflows/brain.yml` if you haven't already.
-4. Test it: Actions → brain → Run workflow, tick **notify**, and run it. The step is skipped unless the secret is set.
-
 ### Phone voice questions
 
 Hold the mic, speak, and release to ask your notes a question; supported browsers read the answer aloud.
