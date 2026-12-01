@@ -92,10 +92,16 @@ refresh: ./update.sh  # optional; runs only if listed in ~/.config/brain/refresh
 ---
 - CISC 235 quiz · Tue 10:00
 ```
-Brain writes `tiles/gen-*.md` (Arrange), `tiles/ask-*.md` (phone voice answers) and `tiles/pin-*.md` (panels pinned
-from an Ask view) with `generated:` and `source:`. It replaces earlier `gen-` tiles on each Arrange, keeps the newest
+Brain writes `tiles/gen-*.md` (Arrange), `tiles/ask-*.md` (phone voice answers) and `tiles/pin-*.md` (saved Ask
+panels you pinned to the board) with `generated:` and `source:`. It replaces earlier `gen-` tiles on each Arrange, keeps the newest
 3 `ask-` tiles, and never prunes `pin-` tiles. **Delete the `generated:` line
 to keep one.** Generated tiles never get a `refresh:` key.
+
+Ask (the desktop question view) saves each panel it composes as `tiles/view-*.md`, with `generated:` and `source: view`.
+A later question that reuses a saved panel rewrites that file with today's rows and keeps its title. The newest 40 saved
+panels are kept, by file mtime. Saved panels show only in Ask views, never on the board, All panels or the phone; Settings
+→ Saved panels lists them with Pin to board (which moves the file to `tiles/pin-*.md` with `source: pin`) and Delete.
+A `view-` tile without a `generated:` line is yours: Brain never changes or deletes it.
 
 ## `claude/board.json` — today's Arrange (written by Brain, don't edit)
 Claude's re-score of the board from the Arrange button. Only today's applies; your saved order and hidden tiles win.

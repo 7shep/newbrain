@@ -158,9 +158,9 @@ function items(S, o) {
   if (dec.length) mk("decisions", "Decisions to re-check", "aim", 30 + 10 * dec.length, { count: dec.length, path: dec[0].path, why: `${dec.length} past check-by`,
     summary: `${dec.length} decision${dec.length === 1 ? "" : "s"} to re-check.`, rows: dec.map(d => [d.what, `since ${d.check_by.slice(5)}`]), spot: [dec[0].what, `check-by ${dec[0].check_by}`] });
 
-  // Custom tiles: one per tiles/*.md, opened as that note
+  // Custom tiles: one per tiles/*.md, opened as that note. Ask's saved panels (view-*) are library tiles: only with o.library (Ask views).
   // the big number is the tile's own `count:` when it sets one (a price, a temperature), else how many rows it has, else nothing
-  (S.tiles || []).forEach(t => mk("t:" + t.slug, t.title, ICONS[t.icon] ? t.icon : "doc", Number.isInteger(t.score) ? Math.min(100, Math.max(0, t.score)) : 20, { count: t.count || t.rows.length || "", path: t.path,
+  (S.tiles || []).filter(t => o.library || !t.slug.startsWith("view-")).forEach(t => mk("t:" + t.slug, t.title, ICONS[t.icon] ? t.icon : "doc", Number.isInteger(t.score) ? Math.min(100, Math.max(0, t.score)) : 20, { count: t.count || t.rows.length || "", path: t.path,
     why: `${t.rows.length} item${t.rows.length === 1 ? "" : "s"}`, summary: t.summary || (t.rows[0] ? t.rows[0][0] : "Nothing yet."), rows: t.rows, body: t.body || "", spot: t.rows[0] || null }));
 
   // Cover last: it scores 90 when nothing else is due

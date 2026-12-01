@@ -399,7 +399,7 @@ shows **all panels** (and becomes a home button back to Today). The ask bar stay
 the search button; Esc closes it, and Esc again returns to Today.
 
 With [voice-controls](https://github.com/7shep/voice-controls) running, the open page also takes spoken commands:
-"Hey Claude, show me …" (or "pull up …") asks, "pin that" pins the new panels, and "go back" / "all panels" switch
+"Hey Claude, show me …" (or "pull up …") asks, "pin that" pins the saved panels to the board, and "go back" / "all panels" switch
 views. voice-controls drops each request in `~/.config/brain/voice.json` (override with `BRAIN_VOICE_QUEUE`); the page
 polls `GET /api/voice`, which returns the last minute of requests to every open tab (each acts on a request once). Keep the Brain tab visible
 (another monitor is fine): background tabs are throttled and may miss a request. With `"default_route": "brain"` in
@@ -410,8 +410,11 @@ the top bar starts and stops its listener. It turns the listener on when the pag
 off in that browser.
 
 **Ask your notes** rebuilds the page around your question: Claude (Haiku, about 5 seconds) writes a short answer and
-picks up to eight panels, reusing existing ones or composing new ones. These views are temporary and write nothing;
-**Pin new panels** saves the composed ones as `tiles/pin-*.md`, which are never pruned. **Arrange** sends your
+picks up to eight panels, reusing existing ones or composing new ones. Each composed panel is saved as `tiles/view-*.md`
+and reused by later questions; when a question reuses a saved panel, it is refreshed from today's notes. Saved panels
+show only in Ask views (never Today, All panels or the phone), and the newest 40 are kept. **Pin to board** moves a saved
+panel to `tiles/pin-*.md`, which shows on the board and is never pruned. Settings → Saved panels lists the saved panels,
+with Pin to board and Delete. **Arrange** sends your
 current tiles and notes to Claude (Sonnet), which re-scores them for today (with a short reason on each) and may
 compose up to two new tiles that combine things across sections, such as an exam-week tile. All of these run headless
 `claude -p` with no tools, using the same notes as voice questions, and count toward your Claude plan.

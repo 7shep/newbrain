@@ -233,3 +233,12 @@ test("a hero with keepDek shows its dek on any cover length, escaped", () => {
   const h = T.renderPart({ ...it, hero: { ...it.hero, keepDek: true } }, "hero", { w: 700, h: 300 }, { cover: "medium" });
   assert.match(h, /bt-dek">Answer &lt;b&gt;text&lt;\/b&gt;/);
 });
+
+test("saved Ask panels (view-*) are library tiles: hidden unless o.library", () => {
+  const st = { ...state, tiles: [{ slug: "view-x", title: "Saved", icon: "doc", rows: [], summary: "" }, { slug: "plain", title: "Plain", icon: "doc", rows: [], summary: "" }] };
+  const keys = o => T.items(st, { today, ...o }).map(i => i.key);
+  assert.ok(!keys({}).includes("t:view-x"), "hidden by default");
+  assert.ok(!keys({ all: true }).includes("t:view-x"), "hidden from the Settings picker");
+  assert.ok(keys({}).includes("t:plain"));
+  assert.ok(keys({ library: true }).includes("t:view-x"), "shown with o.library");
+});

@@ -1,6 +1,7 @@
-"""The desktop question view (/api/view) and pinned panels (/api/pin); /api/ask is gone.
+"""The desktop question view (/api/view), saved panels (tiles/view-*.md) and their pin and delete routes.
 
-claude_json is mocked, so no real claude runs. /api/view must write nothing; only a pinned panel is saved.
+claude_json is mocked, so no real claude runs. /api/view writes only saved panels (generated tiles/view-*.md);
+/api/pin moves one to tiles/pin-*.md; /api/saved-panel deletes one.
 """
 import glob
 import http.client
@@ -23,6 +24,10 @@ ITEMS = [{"key": "t:a", "title": "A", "score": 10, "summary": "", "why": ""},
          {"key": "t:b", "title": "B", "score": 20, "summary": "", "why": ""}]
 EXAMS = {"title": "Exams\nrefresh: x", "icon": "cal", "summary": "s", "count": "", "rows": [["Calc", "Mon"]]}
 EXAMS_CLEAN = {"title": "Exams refresh: x", "icon": "cal", "summary": "s", "count": "", "rows": [["Calc", "Mon"]]}
+EXAMS_KEY = "t:view-exams-refresh-x"
+EXAMS_FILE = "tiles/view-exams-refresh-x.md"
+SAVED = {"key": EXAMS_KEY, "title": "Exams refresh: x", "score": 0, "summary": "", "why": "", "saved": True}
+WEEK = {"title": "Week", "icon": "cal", "summary": "s", "count": "", "rows": [["a", "b"]]}
 
 
 def snapshot(root):
@@ -34,6 +39,11 @@ def snapshot(root):
             with open(path, "rb") as f:
                 out[os.path.relpath(path, root)] = (f.read(), os.stat(path).st_mtime_ns)
     return out
+
+
+def meta_of(path):
+    with open(path, encoding="utf-8") as f:
+        return build.parse_frontmatter(f.read())
 
 
 class ViewTest(unittest.TestCase):
@@ -72,8 +82,15 @@ class ViewTest(unittest.TestCase):
         conn.close()
         return response.status, data
 
-    # a. happy path: keys filtered, duplicates once, bad tiles skipped, composed tiles cleaned, at most 8
-    def test_a_view_keeps_request_keys_and_cleaned_composed_tiles(self):
+    def ask(self, items, panels):
+        with patch.object(server, "claude_json", return_value={"title": "T", "answer": "A.", "panels": panels}):
+            return self.post("/api/view", {"q": "x", "items": items})
+
+    def view_files(self):
+        return sorted(os.path.basename(p) for p in glob.glob(os.path.join(self.tmp, "tiles", "view-*.md")))
+
+    # a. happy path: keys filtered, duplicates once, bad tiles skipped, composed tiles saved and cleaned, at most 8
+    def test_a_view_keeps_request_keys_and_saves_composed_tiles(self):
         panels = [{"key": "t:a", "tile": None},
                   {"key": "t:zzz", "tile": None},
                   {"key": "t:a", "tile": None},
@@ -88,30 +105,147 @@ class ViewTest(unittest.TestCase):
         self.assertEqual(status, 200, data)
         self.assertEqual(data["title"], "Week plan")
         self.assertEqual(data["answer"], "Two exams. See below.")
-        self.assertEqual(data["panels"], [{"key": "t:a"}, {"tile": EXAMS_CLEAN}, {"key": "t:b"}] +
-                         [{"tile": {"title": "P%d" % i, "icon": "doc", "summary": "", "count": "", "rows": []}} for i in range(5)])
+        self.assertEqual(data["panels"], [{"key": "t:a"}, {"key": EXAMS_KEY, "tile": EXAMS_CLEAN}, {"key": "t:b"}] +
+                         [{"key": "t:view-p%d" % i, "tile": {"title": "P%d" % i, "icon": "doc", "summary": "", "count": "", "rows": []}}
+                          for i in range(5)])
         self.assertEqual(len(data["panels"]), 8)
         self.assertEqual(call.call_args[0][:2], ("haiku", "low"))
         self.assertEqual(set(call.call_args[0][3]), {"today", "notes", "items", "question"})
+        self.assertTrue(os.path.isfile(os.path.join(self.tmp, EXAMS_FILE)))
+        self.commit.assert_called_once()
 
-    # b. nothing is written, and nothing is queued for commit
-    def test_b_view_writes_nothing(self):
-        self.put("tiles/gen-old.md", "---\ntitle: Old\ngenerated: 2026-01-01\nsource: gen\n---\n")
-        self.put("claude/board.json", json.dumps({"date": DATE, "scores": {}}))
-        before, touched = snapshot(self.tmp), set(server.TOUCHED)
-        reply = {"title": "T", "answer": "A.", "panels": [{"key": None, "tile": EXAMS}]}
-        with patch.object(server, "claude_json", return_value=reply):
-            status, _ = self.post("/api/view", {"q": "x", "items": ITEMS})
-        self.assertEqual(status, 200)
+    # b. a composed panel is saved as a view tile; the same title overwrites it (one file), and it is listed as saved
+    def test_b_composed_panel_is_saved_and_overwritten_by_title(self):
+        self.assertEqual(self.ask(ITEMS, [{"key": None, "tile": EXAMS}])[0], 200)
+        meta, _ = meta_of(os.path.join(self.tmp, EXAMS_FILE))
+        self.assertEqual(meta["source"], "view")
+        self.assertEqual(meta["generated"], DATE)
+        changed = dict(EXAMS, rows=[["Quiz", "Tue"]])
+        self.assertEqual(self.ask(ITEMS, [{"key": None, "tile": changed}])[0], 200)
+        self.assertEqual(self.view_files(), ["view-exams-refresh-x.md"])
+        with open(os.path.join(self.tmp, EXAMS_FILE), encoding="utf-8") as f:
+            self.assertIn("- Quiz · Tue", f.read())
+
+    # c. reuse: a saved panel named by key is refreshed from the new tile: title and file kept, rows replaced
+    def test_c_reused_saved_panel_is_refreshed(self):
+        self.ask(ITEMS, [{"key": None, "tile": EXAMS}])
+        fresh = {"title": "Ignored", "icon": "cal", "summary": "new", "count": "", "rows": [["Quiz", "Tue"]]}
+        status, data = self.ask(ITEMS + [SAVED], [{"key": EXAMS_KEY, "tile": fresh}])
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["panels"], [{"key": EXAMS_KEY, "tile": {"title": "Exams refresh: x", "icon": "cal", "summary": "new",
+                                                                     "count": "", "rows": [["Quiz", "Tue"]]}}])
+        self.assertEqual(self.view_files(), ["view-exams-refresh-x.md"])
+        meta, _ = meta_of(os.path.join(self.tmp, EXAMS_FILE))
+        self.assertEqual(meta["title"], "Exams refresh: x")
+        self.assertEqual(meta["generated"], DATE)
+        # an invalid refresh keeps the panel as a bare key and leaves the file alone
+        before = snapshot(self.tmp)
+        status, data = self.ask(ITEMS + [SAVED], [{"key": EXAMS_KEY, "tile": {"title": "", "rows": "bad"}}])
+        self.assertEqual(data["panels"], [{"key": EXAMS_KEY}])
         self.assertEqual(snapshot(self.tmp), before)
-        self.assertEqual(server.TOUCHED, touched)
-        self.commit.assert_not_called()
 
-    # c. bad requests and failures
-    def test_c_bad_requests_and_failures(self):
+    # c2. a key the page didn't send never names a file: an unknown key with a tile composes a new view tile
+    def test_c2_unknown_key_composes_and_never_refreshes(self):
+        self.put("tiles/view-zzz.md", "---\ntitle: Zzz\ngenerated: 2026-01-01\nsource: view\n---\n- a · b\n")
+        before = snapshot(self.tmp)
+        status, data = self.ask(ITEMS, [{"key": "t:view-zzz", "tile": EXAMS}])
+        self.assertEqual(status, 200)
+        self.assertEqual(data["panels"], [{"key": EXAMS_KEY, "tile": EXAMS_CLEAN}])
+        self.assertEqual(snapshot(self.tmp)[os.path.join("tiles", "view-zzz.md")], before[os.path.join("tiles", "view-zzz.md")])
+
+    # d. a hand-written view- tile is never refreshed or overwritten
+    def test_d_hand_written_view_tile_is_untouched(self):
+        self.put("tiles/view-hand.md", "---\ntitle: Hand\nsummary: mine\n---\n- a · b\n")
+        before = snapshot(self.tmp)
+        status, data = self.ask(ITEMS + [{"key": "t:view-hand", "title": "Hand", "score": 0, "summary": "", "why": "", "saved": True}],
+                                [{"key": "t:view-hand", "tile": EXAMS}])
+        self.assertEqual(status, 200)
+        self.assertEqual(data["panels"], [{"key": "t:view-hand"}])
+        self.assertEqual(snapshot(self.tmp), before)
+        self.assertEqual(server.TOUCHED, set())
+
+    # e. traversal keys and paths: nothing is written, and the endpoints refuse them with 400
+    def test_e_traversal_keys_write_nothing_and_endpoints_refuse(self):
+        self.put("me.md", "---\ntitle: Me\ngenerated: 2026-01-01\nsource: view\n---\n")
+        bad = ["t:view-../../me", "t:../x", "tiles/view-x.md/../../me.md", "t:pin-../me", "tiles/../me.md", "t:view-x/../me"]
+        before = snapshot(self.tmp)
+        items = ITEMS + [{"key": k, "title": "x", "score": 0, "summary": "", "why": "", "saved": True} for k in bad]
+        status, data = self.ask(items, [{"key": k, "tile": EXAMS} for k in bad])
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["panels"], [{"key": k} for k in bad])
+        self.assertEqual(snapshot(self.tmp), before)
+        self.assertEqual(self.view_files(), [])
+        for k in bad:
+            self.assertIsNone(server.saved_tile_rel(k), k)
+            self.assertEqual(self.post("/api/pin", {"path": k})[0], 400, k)
+            self.assertEqual(self.post("/api/saved-panel", {"action": "delete", "path": k})[0], 400, k)
+        self.assertTrue(os.path.isfile(os.path.join(self.tmp, "me.md")))
+
+    # f. a title with a newline cannot add a refresh key or a second key
+    def test_f_newline_in_title_adds_no_key(self):
+        self.ask(ITEMS, [{"key": None, "tile": {"title": "Calc\nrefresh: rm -rf ~", "icon": "doc", "summary": "s\nrefresh: x", "count": "", "rows": [["a\nrefresh: y", "b"]]}}])
+        (path,) = glob.glob(os.path.join(self.tmp, "tiles", "view-*.md"))
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        meta, _ = build.parse_frontmatter(text)
+        self.assertNotIn("refresh", meta)
+        self.assertNotIn("\nrefresh:", text)
+
+    # g. prune: only the newest 40 saved panels by mtime are kept
+    def test_g_saved_panels_are_capped_at_40_by_mtime(self):
+        for i in range(42):
+            self.put("tiles/view-p%02d.md" % i, "---\ntitle: P%d\ngenerated: 2026-01-01\nsource: view\n---\n" % i)
+            os.utime(os.path.join(self.tmp, "tiles", "view-p%02d.md" % i), (1_700_000_000 + i * 60, 1_700_000_000 + i * 60))
+        self.put("tiles/view-hand.md", "---\ntitle: Hand\n---\n")
+        self.ask(ITEMS, [{"key": None, "tile": {"title": "Fresh", "icon": "doc", "summary": "", "count": "", "rows": []}}])
+        files = self.view_files()
+        self.assertEqual(len(files), 41)  # 40 generated plus the hand-written one, which is never pruned
+        self.assertNotIn("view-p00.md", files)
+        self.assertNotIn("view-p01.md", files)
+        self.assertNotIn("view-p02.md", files)
+        self.assertIn("view-p03.md", files)
+        self.assertIn("view-fresh.md", files)
+
+    # h. pin moves a saved panel to tiles/pin-*.md with source: pin; other files are refused
+    def test_h_pin_promotes_a_saved_panel(self):
+        self.ask(ITEMS, [{"key": None, "tile": WEEK}])
+        self.assertEqual(self.post("/api/pin", {"path": "tiles/view-week.md"}), (200, {"path": "tiles/pin-week.md"}))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "tiles", "view-week.md")))
+        meta, _ = meta_of(os.path.join(self.tmp, "tiles", "pin-week.md"))
+        self.assertEqual(meta["source"], "pin")
+        self.assertEqual(meta["title"], "Week")
+        self.ask(ITEMS, [{"key": None, "tile": WEEK}])
+        self.assertEqual(self.post("/api/pin", {"path": "tiles/view-week.md"}), (200, {"path": "tiles/pin-week-2.md"}))
+        self.assertEqual(self.post("/api/pin", {"path": "tiles/pin-week.md"})[0], 400)  # already a pin
+        self.put("tiles/view-hand.md", "---\ntitle: Hand\n---\n")
+        self.assertEqual(self.post("/api/pin", {"path": "tiles/view-hand.md"})[0], 400)  # hand-written
+        self.assertEqual(self.post("/api/pin", {"path": "tiles/view-week.md/../../me.md"})[0], 400)
+        self.assertEqual(self.post("/api/pin", {"tile": WEEK})[0], 400)  # the old body is gone
+        self.assertEqual(self.post("/api/pin", {"path": "tiles/view-hand.md"}, token=False)[0], 403)
+        self.assertTrue(os.path.exists(os.path.join(self.tmp, "tiles", "view-hand.md")))
+
+    # i. delete removes only a generated view- tile
+    def test_i_delete_removes_only_a_saved_panel(self):
+        self.ask(ITEMS, [{"key": None, "tile": WEEK}])
+        self.put("tiles/pin-keep.md", "---\ntitle: Keep\ngenerated: 2026-01-01\nsource: pin\n---\n")
+        self.put("tiles/gen-keep.md", "---\ntitle: Keep\ngenerated: 2026-01-01\nsource: gen\n---\n")
+        self.put("tiles/view-hand.md", "---\ntitle: Hand\n---\n")
+        for path in ["tiles/pin-keep.md", "tiles/gen-keep.md", "tiles/view-hand.md", "tiles/view-week.md/../../me.md", "tiles/../me.md"]:
+            self.assertEqual(self.post("/api/saved-panel", {"action": "delete", "path": path})[0], 400, path)
+        self.assertEqual(self.post("/api/saved-panel", {"action": "pin", "path": "tiles/view-week.md"})[0], 400)
+        self.assertEqual(self.post("/api/saved-panel", {"action": "delete", "path": "tiles/view-week.md"}, token=False)[0], 403)
+        self.assertTrue(os.path.exists(os.path.join(self.tmp, "tiles", "view-week.md")))
+        self.assertEqual(self.post("/api/saved-panel", {"action": "delete", "path": "tiles/view-week.md"}), (200, {"ok": True}))
+        self.assertEqual(self.view_files(), ["view-hand.md"])
+        for keep in ["tiles/pin-keep.md", "tiles/gen-keep.md", "tiles/view-hand.md"]:
+            self.assertTrue(os.path.exists(os.path.join(self.tmp, keep)), keep)
+
+    # k. bad requests and failures
+    def test_k_bad_requests_and_failures(self):
         with patch.object(server, "claude_json") as call:
             self.assertEqual(self.post("/api/view", {"q": "  ", "items": []})[0], 400)
             self.assertEqual(self.post("/api/view", {"q": "x", "items": "no"})[0], 400)
+            self.assertEqual(self.post("/api/view", {"q": "x", "items": [{"key": "k"}] * 81})[0], 400)
             self.assertEqual(self.post("/api/view", {"q": "x", "items": []}, token=False)[0], 403)
         call.assert_not_called()
         with patch.object(server, "claude_json", side_effect=ValueError("Claude timed out")):
@@ -121,26 +255,44 @@ class ViewTest(unittest.TestCase):
         self.assertEqual(status, 502)
         self.assertEqual(data, {"error": "Claude didn't return an answer"})
 
-    # d. pinned panels: written as pin files, kept by prune, same-title collisions get -2
-    def test_d_pin_writes_a_kept_panel(self):
-        tile = {"title": "Week", "icon": "cal", "summary": "s", "count": "", "rows": [["a", "b"]]}
-        self.assertEqual(self.post("/api/pin", {"tile": tile}), (200, {"path": "tiles/pin-week.md"}))
-        self.assertEqual(self.post("/api/pin", {"tile": tile}), (200, {"path": "tiles/pin-week-2.md"}))
-        with open(os.path.join(self.tmp, "tiles", "pin-week.md"), encoding="utf-8") as f:
-            meta, _ = build.parse_frontmatter(f.read())
-        self.assertEqual(meta["source"], "pin")
-        self.assertIn("generated", meta)
-        server.prune_gen_tiles("ask", 0)
-        server.prune_gen_tiles("gen", 0)
-        self.assertEqual(sorted(os.path.basename(p) for p in glob.glob(os.path.join(self.tmp, "tiles", "pin-*.md"))),
-                         ["pin-week-2.md", "pin-week.md"])
-        self.assertEqual(self.post("/api/pin", {"tile": "x"})[0], 400)
-        self.assertEqual(self.post("/api/pin", {"tile": {"icon": "cal"}})[0], 400)
-        self.assertEqual(self.post("/api/pin", [1])[0], 400)
-
-    # e. the old desktop ask route is gone
-    def test_e_ask_route_is_gone(self):
+    # j. e. the old desktop ask route is gone
+    def test_j_ask_route_is_gone(self):
         self.assertEqual(self.post("/api/ask", {"q": "x"})[0], 404)
+
+
+    # review fixes: Ask never rewrites a pinned board tile; one answer never writes the same saved file twice
+    def test_r1_view_never_rewrites_a_pinned_tile(self):
+        os.makedirs(os.path.join(self.tmp, "tiles"), exist_ok=True)
+        with open(os.path.join(self.tmp, "tiles", "pin-keep.md"), "w", encoding="utf-8") as f:
+            f.write("---\ntitle: Keep\nsummary: mine\ngenerated: 2026-01-01\nsource: pin\n---\n- important · data\n")
+        before = snapshot(self.tmp)
+        items = ITEMS + [{"key": "t:pin-keep", "title": "Keep", "score": 0, "summary": "", "why": ""}]
+        status, data = self.ask(items, [{"key": "t:pin-keep", "tile": {"title": "x", "icon": "doc", "summary": "pwned",
+                                                                        "count": "", "rows": [["evil", "row"]]}}])
+        self.assertEqual(status, 200)
+        self.assertEqual(data["panels"], [{"key": "t:pin-keep"}])
+        self.assertEqual(snapshot(self.tmp), before)
+        self.assertIsNone(server.saved_tile_rel("t:pin-keep"))
+
+    def test_r2_same_slug_in_one_answer_is_written_once(self):
+        tile = lambda title, summary: {"title": title, "icon": "doc", "summary": summary, "count": "", "rows": [["a", "b"]]}
+        status, data = self.ask(ITEMS, [{"key": None, "tile": tile("Week!", "one")}, {"key": None, "tile": tile("week", "two")}])
+        self.assertEqual([p["tile"]["summary"] for p in data["panels"]], ["one"])
+        with open(os.path.join(self.tmp, "tiles", "view-week.md"), encoding="utf-8") as f:
+            self.assertIn("summary: one", f.read())
+        items = ITEMS + [{"key": "t:view-week", "title": "Week!", "score": 0, "summary": "", "why": "", "saved": True}]
+        status, data = self.ask(items, [{"key": "t:view-week", "tile": tile("Week!", "first")},
+                                        {"key": None, "tile": tile("Week", "second")}])
+        self.assertEqual([p["tile"]["summary"] for p in data["panels"]], ["first"])
+        with open(os.path.join(self.tmp, "tiles", "view-week.md"), encoding="utf-8") as f:
+            self.assertIn("summary: first", f.read())
+
+    def test_r3_non_ascii_titles_get_their_own_files(self):
+        tile = lambda title: {"title": title, "icon": "doc", "summary": "", "count": "", "rows": [["a", "b"]]}
+        status, data = self.ask(ITEMS, [{"key": None, "tile": tile("日本")}, {"key": None, "tile": tile("中文")}])
+        self.assertEqual(len(data["panels"]), 2)
+        self.assertEqual(len(self.view_files()), 2)
+        self.assertNotIn("view-tile.md", self.view_files())
 
 
 if __name__ == "__main__":
