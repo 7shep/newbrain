@@ -132,11 +132,15 @@ class Sync:
     def commit(self, files, message):
         """Commit just these notes files (paths relative to the notes folder), then push in the background.
         Returns False if git refused (say another git holds .git/index.lock), so the caller can keep them for next time."""
-        files = sorted({f for f in files if f and os.path.exists(os.path.join(self.notes, f))})
-        if not self.enabled() or not files:
+        if not self.enabled():
             return True
         with self.lock:
             try:
+                # A deleted file that git tracks still counts: `git add` stages its removal. A path that is neither on disk nor tracked would fail the add.
+                files = sorted({f for f in files if f and (os.path.exists(os.path.join(self.notes, f))
+                                                           or self._git("ls-files", "--error-unmatch", "--", f).returncode == 0)})
+                if not files:
+                    return True
                 add = self._git("add", "--", *files)
                 if add.returncode == 0 and self._git("diff", "--cached", "--quiet", "--", *files).returncode == 0:
                     return True  # nothing actually changed

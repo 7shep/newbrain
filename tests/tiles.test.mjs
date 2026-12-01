@@ -171,3 +171,58 @@ test("how well Claude knows you only gets the small shape", () => {
   const k = T.items({ predictions: { n: 40, score: -6, avg_conf: 63, hit_rate: 39 } }, { today }).find(i => i.key === "knows");
   for (const cols of [12, 10, 8]) assert.deepEqual(T.templates(k, 5, cols, 100).map(t => t[0].c), [2]);
 });
+
+test("board: today's scores and reasons replace built-in ones; a stale board does nothing", () => {
+  const base = T.items(state, { today });
+  const boarded = T.items({ ...state, board: { date: today, scores: { inbox: { score: 100, why: "Clear it now" } } } }, { today });
+  assert.equal(boarded[0].key, "inbox"); assert.equal(boarded.find(i => i.key === "inbox").why, "Clear it now");
+  const yest = T.items({ ...state, board: { date: "2026-10-19", scores: { inbox: { score: 100, why: "Old" } } } }, { today });
+  assert.deepEqual(yest.map(i => [i.key, i.score, i.why]), base.map(i => [i.key, i.score, i.why]));
+  const long = T.items({ ...state, board: { date: today, scores: { inbox: { score: 50, why: "x".repeat(80) } } } }, { today });
+  assert.equal(long.find(i => i.key === "inbox").why.length, 60);
+});
+
+test("board: unknown keys, non-integer scores and non-objects are ignored; scores clamp to 0-100", () => {
+  const score = (s) => T.items({ ...state, board: { date: today, scores: { inbox: s } } }, { today }).find(i => i.key === "inbox").score;
+  assert.equal(score({ score: "90" }), 1); assert.equal(score({ score: 1.5 }), 1); assert.equal(score({ score: true }), 1);
+  assert.equal(score(null), 1); assert.equal(score("90"), 1);
+  assert.equal(score({ score: 500 }), 100); assert.equal(score({ score: -5 }), 0);
+  const keys = T.items({ ...state, board: { date: today, scores: { nope: { score: 99, why: "x" }, constructor: { score: 99 }, __proto__: { score: 99 } } } }, { today }).map(i => i.key);
+  assert.deepEqual(keys, T.items(state, { today }).map(i => i.key));
+});
+
+test("board: saved order and hidden tiles still win over board scores", () => {
+  const board = { date: today, scores: { routines: { score: 100, why: "Hot" } } };
+  const saved = T.items({ ...state, board, layout: ["inbox", "next"] }, { today }).map(i => i.key);
+  assert.deepEqual(saved.slice(0, 2), ["inbox", "next"]); assert.equal(saved.indexOf("routines"), 2);
+  const hid = T.items({ ...state, board: { date: today, scores: { inbox: { score: 100, why: "Hot" } } }, hidden: ["inbox"] }, { today });
+  assert.ok(!hid.some(i => i.key === "inbox"));
+  assert.equal(T.items({ ...state, board: { date: today, scores: { inbox: { score: 100, why: "Hot" } } }, hidden: ["inbox"] }, { today, all: true }).find(i => i.key === "inbox").score, 100);
+});
+
+test("custom tiles: a valid integer score is used, anything else falls back to 20", () => {
+  const tile = (slug, score) => ({ slug, title: slug, rows: [["a", "b"]], score });
+  const m = T.items({ ...state, tiles: [tile("a", 77), tile("b", null), tile("c", "77")] }, { today });
+  const sc = k => m.find(i => i.key === "t:" + k).score;
+  assert.equal(sc("a"), 77); assert.equal(sc("b"), 20); assert.equal(sc("c"), 20);
+});
+
+test("custom tiles and board reasons are escaped when rendered", () => {
+  const evil = "<img src=x onerror=alert(1)>";
+  const it = T.items({ ...state, tiles: [{ slug: "xss", title: evil, rows: [[evil, "x"]], summary: evil }] }, { today }).find(i => i.key === "t:xss");
+  for (const role of ["head", "list"]) {
+    const h = T.renderPart(it, role, { w: 300, h: 200 });
+    assert.ok(h.includes("&lt;img"), `${role} escaped`); assert.ok(!/<img/.test(h), `${role} has no raw img`);
+  }
+});
+
+test("board why text is escaped wherever it is shown", () => {
+  const evil = "<img src=x onerror=1>";
+  const item = T.items({ ...state, board: { date: today, scores: { inbox: { score: 100, why: evil } } } }, { today }).find(i => i.key === "inbox");
+  assert.equal(item.why, evil);
+  for (const role of ["big"]) {
+    const h = T.renderPart({ ...item, summary: "", count: "", cleared: false }, role, { w: 200, h: 100 });
+    assert.ok(!/<img/.test(h), `${role} escaped`);
+    assert.match(h, /&lt;img/, `${role} shows the text`);
+  }
+});

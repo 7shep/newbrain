@@ -79,6 +79,29 @@ a score and a calibration chart (the score chip in the top bar).
 - 2026-09-27 · 60% · recommend · bet: Todos only · got: Everything · miss
 ```
 
+## `tiles/<slug>.md` — custom tiles
+One tile each on the board, opened as that note. Each `- a · b` body line is a row.
+```
+---
+title: Exam week
+icon: cal             # music doc cal bell bot ppl case clock fold bulb chart fire inbox aim map spark kit; else doc
+summary: One line under the title
+count: 3              # optional big number; else the row count
+score: 70             # optional 0-100 board priority; default 20
+refresh: ./update.sh  # optional; runs only if listed in ~/.config/brain/refresh-allow
+---
+- CISC 235 quiz · Tue 10:00
+```
+Brain writes `tiles/gen-*.md` (Arrange) and `tiles/ask-*.md` (Ask your notes) with `generated:` and `source:`.
+It replaces earlier `gen-` tiles on each Arrange and keeps the newest 3 `ask-` tiles. **Delete the `generated:` line
+to keep one.** Generated tiles never get a `refresh:` key.
+
+## `claude/board.json` — today's Arrange (written by Brain, don't edit)
+Claude's re-score of the board from the Arrange button. Only today's applies; your saved order and hidden tiles win.
+```json
+{"date": "2026-11-30", "scores": {"nudges": {"score": 75, "why": "2 overdue reminders"}}}
+```
+
 ## `claude/routines.json` — your routines (written by Brain, don't edit)
 Brain asks Claude Code for your routines (when the app opens and the copy is over 10 minutes old) and keeps the
 answer here so the phone can show it. `why_pause` and `suggestions` come from a once-a-day pass over your notes.

@@ -160,7 +160,7 @@ function items(S, o) {
 
   // Custom tiles: one per tiles/*.md, opened as that note
   // the big number is the tile's own `count:` when it sets one (a price, a temperature), else how many rows it has, else nothing
-  (S.tiles || []).forEach(t => mk("t:" + t.slug, t.title, ICONS[t.icon] ? t.icon : "doc", 20, { count: t.count || t.rows.length || "", path: t.path,
+  (S.tiles || []).forEach(t => mk("t:" + t.slug, t.title, ICONS[t.icon] ? t.icon : "doc", Number.isInteger(t.score) ? Math.min(100, Math.max(0, t.score)) : 20, { count: t.count || t.rows.length || "", path: t.path,
     why: `${t.rows.length} item${t.rows.length === 1 ? "" : "s"}`, summary: t.summary || (t.rows[0] ? t.rows[0][0] : "Nothing yet."), rows: t.rows, body: t.body || "", spot: t.rows[0] || null }));
 
   // Cover last: it scores 90 when nothing else is due
@@ -171,6 +171,13 @@ function items(S, o) {
   const head = n.headline || "Nothing on the cover yet.";
   mk("cover", S.issue ? `Issue ${S.issue}` : "Cover", "doc", quiet ? 90 : 80, { count: S.issue || "", summary: head.replace(/\*/g, ""), why: "today's cover",
     hero: { headline: head, side, dek: n.dek || "", acts } });
+
+  // Claude's daily re-score (S.board, only for today) replaces built-in scores and reasons; a stale board does nothing.
+  const B = S.board;
+  if (B && typeof B === "object" && B.date === today && B.scores && typeof B.scores === "object")
+    for (const k of Object.keys(B.scores)) { const r = B.scores[k]; if (!Object.prototype.hasOwnProperty.call(all, k) || !r || typeof r !== "object") continue;
+      if (Number.isInteger(r.score)) all[k].score = Math.min(100, Math.max(0, r.score));
+      if (typeof r.why === "string" && r.why) all[k].why = r.why.slice(0, 60); }
 
   const rank = k => ORDER.includes(k) ? ORDER.indexOf(k) : ORDER.length;  // custom tiles sort after the built-ins on a tie
   const auto = Object.keys(all).sort((a, b) => all[b].score - all[a].score || rank(a) - rank(b));
