@@ -948,7 +948,8 @@ function cleanPanels(list) {
   });
 }
 function setView(v, focusBoard) {
-  const go = () => { view = v; boardW = 0; renderBoard("load"); syncViewUi(); };
+  view = v;  // now, not in the transition: an unpainted page (another monitor, minimized) delays the callback
+  const go = () => { boardW = 0; renderBoard("load"); syncViewUi(); };
   document.startViewTransition && !reduceMotion.matches ? document.startViewTransition(go) : go();
   if (focusBoard) setTimeout(() => board.querySelector(".bt")?.focus({ preventScroll: true }), 60);
 }
@@ -981,6 +982,24 @@ async function pinPanels(btn) {
   if (n) { toast(`Pinned ${n} panel${n === 1 ? "" : "s"}`); renderBoard("load"); await load("act"); }
   btn.disabled = false;
 }
+// Requests from voice-controls ("show me ...", "pin that", "go back", "all panels"), dropped in a file that GET /api/voice reads once.
+let voiceBusy = false, voiceQueue = [];
+async function pollVoice() {
+  if (voiceBusy || !S) return; voiceBusy = true;  // wait for the first state load, or the ask would be a no-op
+  try {
+    voiceQueue.push(...((await api("/api/voice")).requests || []));
+    while (voiceQueue.length) {
+      const r = voiceQueue[0];
+      if (asking && (r.cmd === "view" || r.cmd === "pin")) break;  // one ask at a time, and "pin that" pins its result
+      if (r.cmd === "view") { $("askQ").value = r.q; $("askForm").requestSubmit(); $("askOut").textContent = "Heard: " + r.q; }
+      else if (r.cmd === "pin") { if (view.mode === "ask") pinPanels(board.querySelector('[data-act="pin"]') || {}); }  // the button may not be drawn yet
+      else setView({ mode: r.cmd === "all" ? "all" : "today" }, true);
+      voiceQueue.shift();
+    }
+  } catch { /* a stale token or a brief network hiccup: try again on the next tick */ }
+  finally { voiceBusy = false; }
+}
+setInterval(pollVoice, 1500);
 addEventListener("keydown", e => {  // "/" focuses the ask bar, like a search shortcut
   if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "") && !document.activeElement?.isContentEditable) { e.preventDefault(); $("askQ").focus(); }
 });

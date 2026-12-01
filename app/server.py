@@ -52,6 +52,8 @@ import calendar_sync  # noqa: E402  (now.md's Upcoming from the private calendar
 TOKEN = secrets.token_urlsafe(24)
 CLAUDE_PROJECTS = os.path.expanduser("~/.claude/projects")
 LOCK = threading.RLock()
+VOICE_QUEUE = os.environ.get("BRAIN_VOICE_QUEUE") or os.path.expanduser("~/.config/brain/voice.json")  # written by voice-controls
+VOICE_CMDS = {"view", "pin", "today", "all"}
 
 
 def clubkit_tools():
@@ -373,6 +375,37 @@ SURROGATE = re.compile(r"[\ud800-\udfff]")  # a lone surrogate (from a model or 
 def one_line(s, n):
     """Text as one line, cut to n characters: a newline would start a new frontmatter key or a new row."""
     return " ".join(SURROGATE.sub("", s).splitlines())[:n].strip() if isinstance(s, str) else ""
+
+
+def voice_requests():
+    """Page requests from voice-controls, oldest first. Each is served once: the queue file is deleted as it's read."""
+    claim = VOICE_QUEUE + ".claim"  # renamed first, so a request voice-controls writes meanwhile lands in a new file
+    with LOCK:
+        try:
+            os.replace(VOICE_QUEUE, claim)
+        except OSError:
+            return []
+        try:
+            with open(claim, encoding="utf-8") as f:
+                raw = json.load(f)
+        except (OSError, ValueError):
+            raw = []
+        try:
+            os.remove(claim)
+        except OSError:
+            pass
+    now, kept = time.time(), []
+    for r in raw if isinstance(raw, list) else []:
+        if not isinstance(r, dict) or r.get("cmd") not in VOICE_CMDS or not isinstance(r.get("id"), str) or len(r["id"]) > 64:
+            continue
+        at = r.get("at")
+        if isinstance(at, bool) or not isinstance(at, (int, float)) or not now - 60 <= at <= now + 5:
+            continue
+        q = one_line(r.get("q"), 300)
+        if r["cmd"] == "view" and not q:
+            continue
+        kept.append((at, {"id": r["id"], "cmd": r["cmd"], "q": q}))
+    return [x for _, x in sorted(kept, key=lambda t: t[0])]
 
 
 def clean_tile(spec):
@@ -1012,6 +1045,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     SYNC.commit([started], "feat(notes): start daily tasks")
                 publish_graph_if_rebuilt()  # one stat() per poll; publishes only after a graphify rebuild
                 return self.send(200, {**s, "sync": {"on": SYNC.enabled(), "error": SYNC.error}})
+            if url.path == "/api/voice":
+                return self.send(200, {"requests": voice_requests()})
             if url.path == "/api/study":
                 with LOCK:
                     return self.send(200, study_state())

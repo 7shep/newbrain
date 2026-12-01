@@ -13,10 +13,14 @@ import datetime
 import glob
 import json
 import os
+import re
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 
 NOTES = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else ".")
+NOTIFY = "--notify" in sys.argv
 PREPARE_ASKS = "--prepare-asks" in sys.argv
 ANSWER_ASKS = "--answer-asks" in sys.argv
 ANSWERS_FILE = sys.argv[sys.argv.index("--answers-file") + 1] if "--answers-file" in sys.argv else None
@@ -228,5 +232,72 @@ def main():
     print("applied %d, failed %d" % (len(applied), len(failed)))
 
 
+DISCORD_WEBHOOK = re.compile(r"https://(?:discord\.com|discordapp\.com|ptb\.discord\.com|canary\.discord\.com)/api/webhooks/\d+/[A-Za-z0-9_-]+")
+
+
+def clip(text, n=150):
+    return " ".join(str(text).split())[:n]
+
+
+def notify_message():
+    """Today's nudges (overdue, then due today) and today's events as Discord markdown; None when there's nothing."""
+    t = server.today()
+    today = datetime.date.fromisoformat(t)
+    overdue, due = [], []
+    for n in server.parse_blocks(server.read("nudges.md")):
+        snoozed_out = n.get("status") == "snoozed" and n.get("snooze_until") and n["snooze_until"] <= t
+        if not (n.get("status") == "open" or snoozed_out):
+            continue
+        try:
+            d = datetime.date.fromisoformat(n.get("due") or "")
+        except ValueError:
+            continue
+        if d < today:
+            overdue.append((n["due"], "• %s (%dd overdue)" % (clip(n["title"]), (today - d).days)))
+        elif d == today:
+            due.append("• " + clip(n["title"]))
+    overdue = [line for _, line in sorted(overdue)]
+    _, now_body = server.build.parse_frontmatter(server.read("now.md"))
+    events = ["• " + ("%s " % u["time"] if u["time"] else "") + clip(u["title"])
+              for u in server.upcoming_items(now_body, t) if u["date"] == t]
+    sections = [("**%s**\n" % name) + "\n".join(lines)
+                for name, lines in (("Overdue", overdue), ("Due today", due), ("Today", events)) if lines]
+    if not sections:
+        return None
+    head = "**Brain · %s, %s %d**" % (today.strftime("%A"), today.strftime("%b"), today.day)
+    return ("\n".join([head] + sections))[:1900]
+
+
+def notify():
+    """Post the morning message to BRAIN_DISCORD_WEBHOOK. Writes no files and never prints the URL."""
+    msg = notify_message()
+    if not msg:
+        print("notify: nothing today")
+        return
+    url = os.environ.get("BRAIN_DISCORD_WEBHOOK", "").strip()
+    if not url:
+        print("notify: BRAIN_DISCORD_WEBHOOK not set; skipping")
+        return
+    if not DISCORD_WEBHOOK.fullmatch(url):
+        print("notify: BRAIN_DISCORD_WEBHOOK is not a Discord webhook URL")
+        sys.exit(1)
+    body = json.dumps({"content": msg, "username": "Brain", "allowed_mentions": {"parse": []}}).encode("utf-8")
+    req = urllib.request.Request(url, data=body, method="POST", headers={
+        "Content-Type": "application/json", "User-Agent": "DiscordBot (https://github.com/7shep/newbrain, 1)"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            status = resp.status
+    except urllib.error.HTTPError as e:  # HTTPError before its parent URLError
+        print("notify: Discord returned %d" % e.code)
+        sys.exit(1)
+    except (OSError, ValueError) as e:  # the error type only: the URL is a secret
+        print("notify: request failed (%s)" % type(e).__name__)
+        sys.exit(1)
+    if not 200 <= status < 300:
+        print("notify: Discord returned %d" % status)
+        sys.exit(1)
+    print("notify: sent")
+
+
 if __name__ == "__main__":
-    prepare_asks() if PREPARE_ASKS else answer_asks() if ANSWER_ASKS else main()
+    notify() if NOTIFY else prepare_asks() if PREPARE_ASKS else answer_asks() if ANSWER_ASKS else main()

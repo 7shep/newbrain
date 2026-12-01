@@ -363,6 +363,18 @@ The key stays on your phone only. The app's code is public and holds no notes. Y
 anytime.
 <br clear="right">
 
+### Morning notification on your phone (Discord)
+
+The Action can send a Discord message each morning (about 8am Toronto) so your phone gets a push even with your PC off.
+It lists nudges that are overdue or due today, then today's event titles from `now.md`'s Upcoming section. Nothing is
+sent on days with nothing due or scheduled. Discord sees that text, and nothing else from your notes.
+
+1. Create a webhook in a private Discord server you own: Server Settings → Integrations → Webhooks → New Webhook → Copy URL.
+2. Store it as a secret in your notes repo (it prompts for the value; never commit it):
+   `gh secret set BRAIN_DISCORD_WEBHOOK -R <owner>/<notes-repo>`
+3. Copy the updated [`docs/notes-workflow.yml`](docs/notes-workflow.yml) to `.github/workflows/brain.yml` if you haven't already.
+4. Test it: Actions → brain → Run workflow, tick **notify**, and run it. The step is skipped unless the secret is set.
+
 ### Phone voice questions
 
 Hold the mic, speak, and release to ask your notes a question; supported browsers read the answer aloud.
@@ -396,6 +408,12 @@ When an answer is a list, schedule or comparison, it also comes back as a tile o
 The desktop opens on **Today**: a card for what you have going on today (the brief line, or today's tasks and events,
 or the next few upcoming items on a quiet day) plus the five most important panels. **All panels** shows the full
 board. Press `/` to focus the ask bar and Esc to return to Today.
+
+With [voice-controls](https://github.com/7shep/voice-controls) running, the open page also takes spoken commands:
+"Hey Claude, show me …" (or "pull up …") asks, "pin that" pins the new panels, and "go back" / "all panels" switch
+views. voice-controls drops each request in `~/.config/brain/voice.json` (override with `BRAIN_VOICE_QUEUE`); the page
+polls `GET /api/voice`, which consumes requests once and ignores any older than a minute. Keep the Brain tab visible
+(another monitor is fine): background tabs are throttled and may miss a request.
 
 **Ask your notes** rebuilds the page around your question: Claude (Haiku, about 5 seconds) writes a short answer and
 picks up to eight panels, reusing existing ones or composing new ones. These views are temporary and write nothing;

@@ -6,7 +6,10 @@ on:
     branches: [main]
   schedule:
     - cron: "0 9 * * *" # ~5am Toronto: refresh date-based bits (snoozes, Up next)
+    - cron: "0 13 * * *" # 8am Toronto (9am in summer): morning Discord notification
   workflow_dispatch:
+    inputs:
+      notify: {description: "Send the morning Discord notification now", type: boolean, default: false}
 concurrency:
   group: brain
   cancel-in-progress: false
@@ -31,6 +34,12 @@ jobs:
         env:
           BRAIN_CALENDAR_SOURCES: ${{ secrets.BRAIN_CALENDAR_SOURCES }}
         run: python .brain/calendar_sync.py .
+      - name: Morning notification
+        if: github.event.schedule == '0 13 * * *' || inputs.notify
+        continue-on-error: true # A notification failure must not block phone actions.
+        env:
+          BRAIN_DISCORD_WEBHOOK: ${{ secrets.BRAIN_DISCORD_WEBHOOK }} # only this step sees it
+        run: python .brain/app/phone.py . --notify
       - name: Prepare voice questions
         id: voice
         run: python .brain/app/phone.py . --prepare-asks
