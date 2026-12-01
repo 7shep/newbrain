@@ -988,7 +988,7 @@ async function pinPanels(btn) {
   btn.disabled = false;
 }
 // Requests from voice-controls ("show me ...", "pin that", "go back", "all panels"), dropped in a file that GET /api/voice reads once.
-let voiceBusy = false, voiceQueue = [];
+let voiceBusy = false, voiceQueue = [], voiceSeen = new Set(), voiceFirst = true;
 // The mic button starts and stops voice-controls. On by default: each page load turns it on unless you switched it off.
 let micOn = false, micHold = 0, micTried = false;
 function micShow(on) { micOn = on; $("micBtn").setAttribute("aria-pressed", on); $("micBtn").title = on ? "Voice controls on (click to stop listening)" : "Voice controls off (click to listen)"; }
@@ -1006,9 +1006,10 @@ $("micBtn").onclick = () => { const on = !micOn; localStorage.setItem("brain.voi
 async function pollVoice() {
   if (voiceBusy || !S) return; voiceBusy = true;  // wait for the first state load, or the ask would be a no-op
   try {
-    const v = await api("/api/voice");
+    const v = await api("/api/voice"), fresh = (v.requests || []).filter(r => !voiceSeen.has(r.id));
     micSync(v);
-    voiceQueue.push(...(v.requests || []));
+    fresh.forEach(r => voiceSeen.add(r.id));  // every open tab sees each request; each acts on it once
+    if (voiceFirst) voiceFirst = false; else voiceQueue.push(...fresh);  // requests from before this page loaded are old news
     while (voiceQueue.length) {
       const r = voiceQueue[0];
       if (asking && (r.cmd === "view" || r.cmd === "pin")) break;  // one ask at a time, and "pin that" pins its result

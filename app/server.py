@@ -379,22 +379,13 @@ def one_line(s, n):
 
 
 def voice_requests():
-    """Page requests from voice-controls, oldest first. Each is served once: the queue file is deleted as it's read."""
-    claim = VOICE_QUEUE + ".claim"  # renamed first, so a request voice-controls writes meanwhile lands in a new file
-    with LOCK:
-        try:
-            os.replace(VOICE_QUEUE, claim)
-        except OSError:
-            return []
-        try:
-            with open(claim, encoding="utf-8") as f:
-                raw = json.load(f)
-        except (OSError, ValueError):
-            raw = []
-        try:
-            os.remove(claim)
-        except OSError:
-            pass
+    """Page requests from voice-controls from the last minute, oldest first. The file is only read, never consumed:
+    every open Brain tab sees each request and skips ids it has handled (voice-controls keeps just the last 10)."""
+    try:
+        with open(VOICE_QUEUE, encoding="utf-8") as f:
+            raw = json.load(f)
+    except (OSError, ValueError):
+        return []
     now, kept = time.time(), []
     for r in raw if isinstance(raw, list) else []:
         if not isinstance(r, dict) or r.get("cmd") not in VOICE_CMDS or not isinstance(r.get("id"), str) or len(r["id"]) > 64:

@@ -400,7 +400,7 @@ board. Press `/` to focus the ask bar and Esc to return to Today.
 With [voice-controls](https://github.com/7shep/voice-controls) running, the open page also takes spoken commands:
 "Hey Claude, show me …" (or "pull up …") asks, "pin that" pins the new panels, and "go back" / "all panels" switch
 views. voice-controls drops each request in `~/.config/brain/voice.json` (override with `BRAIN_VOICE_QUEUE`); the page
-polls `GET /api/voice`, which consumes requests once and ignores any older than a minute. Keep the Brain tab visible
+polls `GET /api/voice`, which returns the last minute of requests to every open tab (each acts on a request once). Keep the Brain tab visible
 (another monitor is fine): background tabs are throttled and may miss a request. With `"default_route": "brain"` in
 voice-controls' config, every request goes to the page ("agent …" still starts an agent, whose result shows under the
 ask bar), and `"speak": false` keeps it silent.

@@ -1,4 +1,4 @@
-"""GET /api/voice: voice-controls' page requests are served once, checked, and the queue file is removed."""
+"""GET /api/voice: voice-controls' page requests are checked and served to every open tab (read, never consumed)."""
 import http.client
 import json
 import os
@@ -51,15 +51,14 @@ class VoiceQueueTest(unittest.TestCase):
         self.assertEqual(status, 403)
         self.assertTrue(os.path.exists(self.queue))
 
-    def test_valid_entries_returned_oldest_first_and_file_removed(self):
+    def test_valid_entries_returned_oldest_first_to_every_tab(self):
         now = time.time()
         self.write([self.entry("pin", "", at=now - 5, id_="b"), self.entry("view", "exam week", at=now - 10, id_="a")])
         status, data = self.get()
         self.assertEqual(status, 200)
         self.assertEqual(data["requests"], [{"id": "a", "cmd": "view", "q": "exam week"},
                                              {"id": "b", "cmd": "pin", "q": ""}])
-        self.assertFalse(os.path.exists(self.queue))
-        self.assertEqual(self.get()[1]["requests"], [])
+        self.assertEqual(self.get()[1]["requests"], data["requests"])  # a second tab gets them too
 
     def test_stale_and_future_entries_dropped(self):
         now = time.time()
@@ -75,11 +74,10 @@ class VoiceQueueTest(unittest.TestCase):
         self.assertEqual(self.get()[1]["requests"], [{"id": "z", "cmd": "today", "q": ""},
                                                      {"id": "d", "cmd": "done", "q": "Tests pass."}])
 
-    def test_malformed_file_returns_empty_and_is_removed(self):
+    def test_malformed_file_returns_empty(self):
         with open(self.queue, "w", encoding="utf-8") as f:
             f.write("{not json")
         self.assertEqual(self.get()[1]["requests"], [])
-        self.assertFalse(os.path.exists(self.queue))
 
     def test_long_question_is_cut_and_flattened(self):
         self.write([self.entry("view", "line one\nline two " + "x" * 1000)])
