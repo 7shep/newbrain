@@ -219,7 +219,9 @@ same pair immediately.
 For calendar updates, put `{"urls":["<secret iCal address>"]}` in `personal-notes/calendar_sources.json`. Use the
 **Secret address in iCal format** from Google Calendar settings. This file stays local and is not tracked by Git.
 The importer reads upcoming events only; it never changes your calendar. Add a second secret address to include a
-second calendar. Google Calendar remains the source of truth.
+second calendar. Google Calendar remains the source of truth. While the app runs it refreshes `now.md` from these
+feeds every hour, so Up next stays current without a Claude Code session; the phone workflow does the same when its
+`BRAIN_CALENDAR_SOURCES` secret holds this JSON.
 
 **Background agents:** install Claude Code and log in once (`claude`), since a background agent can't answer a
 login prompt. Create `personal-notes/agents/` to opt in. See [Background agents](#background-agents-optional).

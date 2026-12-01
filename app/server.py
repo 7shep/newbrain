@@ -47,6 +47,7 @@ import study_discord
 import stats  # noqa: E402  (usage stats from Claude Code transcripts)
 import clubkit  # noqa: E402  (the clubkit tile, and clubkit's MCP tools for agents)
 import devlog  # noqa: E402  (the morning dev log post on the GitHub profile)
+import calendar_sync  # noqa: E402  (now.md's Upcoming from the private calendar feed)
 
 TOKEN = secrets.token_urlsafe(24)
 CLAUDE_PROJECTS = os.path.expanduser("~/.claude/projects")
@@ -1167,15 +1168,26 @@ def publish_graph():
     TOUCHED.discard("phone/graph.json")
 
 
-def morning(every=300):
-    """Start the dev log post once each morning while Brain runs (devlog.due decides), checking every five minutes."""
+def morning(every=300, calendar_every=3600):
+    """While Brain runs: start the morning dev log post (devlog.due decides) and refresh now.md's Upcoming from the
+    calendar hourly, so Up next doesn't depend on a Claude Code session starting."""
     def loop():
+        last_calendar = 0
         while True:
             try:
                 if devlog.due(NOTES, AGENTS.recent(50)):
                     AGENTS.devlog()
             except Exception:  # never let one bad check end the timer
                 pass
+            if time.time() - last_calendar >= calendar_every:
+                last_calendar = time.time()
+                try:
+                    with LOCK:  # sync() rewrites now.md; one fetch an hour, 12 s timeout
+                        calendar_sync.sync(NOTES)
+                        if SYNC.enabled():
+                            SYNC.commit(["now.md"], "brain: refresh calendar")
+                except Exception:  # offline or no feed: the saved dates stay
+                    pass
             time.sleep(every)
     threading.Thread(target=loop, daemon=True).start()
 
