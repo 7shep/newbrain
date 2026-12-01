@@ -193,19 +193,20 @@ body:not(.paged) .page > * { opacity: 0; transition-delay: 0s; }
 .brainstorm input { flex: 1 1 280px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 13px; outline: none; transition: border-color .2s; }
 .brainstorm input:focus { border-color: var(--accent); }
 .brainstorm small { color: var(--dim); font-size: 12px; flex-basis: 100%; }
-/* Ask your notes is the centrepiece: a wide glassy bar above the board; the view switch sits under it */
+/* Ask your notes: a wide glassy bar that stays out of sight until "/" or the search button opens it */
 .askwrap { max-width: max(75vw, min(100%, 1100px)); margin: 6px auto 18px; display: grid; gap: 10px; justify-items: center; }
+.askwrap:not(.open) { display: none; }
+.askwrap.open { animation: askIn .22s var(--spring, ease-out); }
+@keyframes askIn { from { opacity: 0; transform: translateY(-6px); } }
+.bar .ib.busy { animation: busyPulse 1.1s ease-in-out infinite; }
+@keyframes busyPulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .askwrap.open, .bar .ib.busy { animation: none; } }
 .askbar { width: min(100%, 820px); display: flex; gap: 10px; align-items: center; background: var(--glass, var(--tile)); border: 1px solid var(--line); border-radius: 999px; padding: 8px 8px 8px 22px; box-shadow: var(--tile-shadow); backdrop-filter: blur(14px); transition: border-color .2s; }
 .askbar:focus-within { border-color: var(--accent); }
 .askbar input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font: 500 18px var(--sans); color: var(--ink); padding: 12px 0; }
 .askbar .pill { padding: 12px 22px; font-size: 15px; }
 .askbar[aria-busy="true"] { opacity: .75; }
-.askviews { display: flex; gap: 8px; }
-.askviews .chip { background: none; cursor: pointer; }
-.askviews .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.askviews .chip:focus-visible, .askbar .pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.ask-out { text-align: center; font-size: 14px; color: var(--bad); }
-.ask-out:empty { display: none; }
+.askbar .pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .habit-scroll { max-height: 440px; overflow-y: auto; padding-right: 6px; margin-right: -6px; overscroll-behavior: contain; }
 .habit-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
@@ -483,20 +484,20 @@ a.it-row:hover { background: var(--tile-2); }
   <div class="island-slot"><div class="island" id="island" hidden role="button" tabindex="0" aria-label="Background agents"><span class="dot"></span><span class="itxt" id="itxt"></span><div class="ilist" id="ilist"></div></div></div>
   <div class="bar-tools">
     <button class="capture-btn" id="openPalette"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Capture a thought, or jump to anything</span><kbd>⌘K</kbd></button>
+    <button class="ib" id="askOpen" title="Ask your notes (/)" aria-label="Ask your notes" aria-expanded="false" aria-controls="askWrap"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
     <button class="ib mic" id="micBtn" hidden aria-pressed="false" title="Voice controls" aria-label="Voice controls"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/><path class="mic-off" d="M4 4l16 16"/></svg></button>
-    <button class="chip agents-chip" id="statsChip" title="Usage stats"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;margin-right:5px;vertical-align:-2px"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>stats</button>
+    <button class="ib" id="statsChip" title="Usage stats" aria-label="Usage stats"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
+    <button class="ib" id="viewToggle"></button>
     <button class="chip agents-chip" id="arrangeBtn" title="Ask Claude to re-score today's tiles">Arrange</button>
     <button class="ib" id="settingsBtn" title="Settings" aria-label="Settings"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button>
   </div>
 </div>
 
-<div class="askwrap">
+<div class="askwrap" id="askWrap">
   <form class="askbar" id="askForm" role="search" autocomplete="off">
     <input id="askQ" type="text" maxlength="2000" placeholder="Ask your notes... what's there to do today?" aria-label="Ask your notes">
     <button class="pill yes" type="submit" id="askBtn">Ask</button>
   </form>
-  <div class="askviews" role="group" aria-label="Board view"><button type="button" class="chip" id="viewToday" aria-pressed="true" aria-current="true">Today</button><button type="button" class="chip" id="viewAll" aria-pressed="false">All panels</button></div>
-  <div class="ask-out" id="askOut" role="status" aria-live="polite"></div>
   <div class="sr" id="viewTitle" aria-live="polite"></div>
 </div>
 <main class="board" id="board" aria-label="Today"></main>
@@ -959,25 +960,39 @@ function setView(v, focusBoard) {
   if (focusBoard) setTimeout(() => board.querySelector(".bt")?.focus({ preventScroll: true }), 60);
 }
 function syncViewUi() {
-  $("viewToday").setAttribute("aria-pressed", view.mode === "today"); $("viewAll").setAttribute("aria-pressed", view.mode === "all");
-  $("viewToday").toggleAttribute("aria-current", view.mode === "today"); $("viewAll").toggleAttribute("aria-current", view.mode === "all");
+  const all = view.mode === "all", tg = $("viewToggle");  // an icon for where it takes you: all panels, or back to Today
+  tg.innerHTML = all ? '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7M5 9.5V20h14V9.5"/></svg>'
+    : '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
+  tg.title = tg.ariaLabel = all ? "Back to Today (Esc)" : "All panels";
   const t = view.mode === "ask" ? view.title : view.mode === "all" ? "All panels" : "Today";
   $("viewTitle").textContent = t; board.setAttribute("aria-label", t);
 }
-$("viewToday").onclick = () => setView({ mode: "today" }, true);
-$("viewAll").onclick = () => setView({ mode: "all" }, true);
+$("viewToggle").onclick = () => setView({ mode: view.mode === "all" ? "today" : "all" }, true);
+syncViewUi();
+function askOpen(on) {
+  $("askWrap").classList.toggle("open", on); $("askOpen").setAttribute("aria-expanded", on);
+  if (on) $("askQ").focus(); else if (document.activeElement === $("askQ")) $("askQ").blur();
+}
+$("askOpen").onclick = () => askOpen(!$("askWrap").classList.contains("open"));
+$("askWrap").addEventListener("focusout", e => {  // an empty bar tucks itself away when you click elsewhere
+  if (!asking && !$("askQ").value.trim() && !$("askWrap").contains(e.relatedTarget) && e.relatedTarget !== $("askOpen")) askOpen(false);
+});
 let asking = false;
 $("askForm").addEventListener("submit", async e => {
   e.preventDefault();
-  const input = $("askQ"), btn = $("askBtn"), bar = $("askForm"), out = $("askOut"), q = input.value.trim(); if (!q || !S || asking) return;
-  asking = true; input.readOnly = btn.disabled = true; btn.textContent = "Thinking…"; bar.setAttribute("aria-busy", "true"); out.textContent = "";
+  const input = $("askQ"), btn = $("askBtn"), bar = $("askForm"), q = input.value.trim(); if (!q || !S || asking) return;
+  asking = true; input.readOnly = btn.disabled = true; btn.textContent = "Thinking…"; bar.setAttribute("aria-busy", "true");
+  ["askOpen", "micBtn"].forEach(id => $(id).classList.add("busy")); $("askOpen").title = "Thinking about: " + q;
   const items = BT.items(S, boardOpts()).slice(0, 40).map(i => ({ key: i.key, title: i.title, score: i.score, summary: String(i.summary || "").slice(0, 140), why: String(i.why || "").slice(0, 140) }));
   try {
     const r = await api("/api/view", { q, items });
-    input.value = "";
+    input.value = ""; askOpen(false);
     setView({ mode: "ask", title: String(r.title || q).slice(0, 120), answer: String(r.answer || "").slice(0, 2000), panels: cleanPanels(r.panels) }, true);
-  } catch (err) { out.textContent = err.message; }
-  finally { asking = false; input.readOnly = btn.disabled = false; btn.textContent = "Ask"; bar.removeAttribute("aria-busy"); }
+  } catch (err) { toast(err.message, false, 6000); }
+  finally {
+    asking = false; input.readOnly = btn.disabled = false; btn.textContent = "Ask"; bar.removeAttribute("aria-busy");
+    ["askOpen", "micBtn"].forEach(id => $(id).classList.remove("busy")); $("askOpen").title = "Ask your notes (/)";
+  }
 });
 async function pinPanels(btn) {
   const todo = view.panels.filter(p => p.tile && !p.pinned); if (!todo.length || btn.disabled) return;
@@ -1013,9 +1028,9 @@ async function pollVoice() {
     while (voiceQueue.length) {
       const r = voiceQueue[0];
       if (asking && (r.cmd === "view" || r.cmd === "pin")) break;  // one ask at a time, and "pin that" pins its result
-      if (r.cmd === "view") { $("askQ").value = r.q; $("askForm").requestSubmit(); $("askOut").textContent = "Heard: " + r.q; }
+      if (r.cmd === "view") { $("askQ").value = r.q; $("askForm").requestSubmit(); }
       else if (r.cmd === "pin") { if (view.mode === "ask") pinPanels(board.querySelector('[data-act="pin"]') || {}); }  // the button may not be drawn yet
-      else if (r.cmd === "done") $("askOut").textContent = "Agent: " + r.q;
+      else if (r.cmd === "done") toast(r.q, false, 9000);
       else setView({ mode: r.cmd === "all" ? "all" : "today" }, true);
       voiceQueue.shift();
     }
@@ -1024,7 +1039,7 @@ async function pollVoice() {
 }
 setInterval(pollVoice, 1500);
 addEventListener("keydown", e => {  // "/" focuses the ask bar, like a search shortcut
-  if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "") && !document.activeElement?.isContentEditable) { e.preventDefault(); $("askQ").focus(); }
+  if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "") && !document.activeElement?.isContentEditable) { e.preventDefault(); askOpen(true); }
 });
 function renderBoard(how) {
   if (layout !== "tiles" || !S) return;
@@ -2057,15 +2072,15 @@ document.addEventListener("keydown", e => {
   const typing = /INPUT|TEXTAREA/.test(document.activeElement.tagName);
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("palette").classList.contains("on") ? closePalette() : openPalette(); }
   else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && doc && !$("dEditWrap").hidden) { e.preventDefault(); saveDoc(); }
-  else if (e.key === "Escape") { if ($("palette").classList.contains("on")) closePalette(); else if (doc) closeDoc(); else if ($("setSide").classList.contains("on")) settingsOpen(false); else if (island.classList.contains("open")) islandOpen(false); else if (page) closePage(); else if (view.mode !== "today" && !typing) setView({ mode: "today" }, true); }
+  else if (e.key === "Escape") { if ($("palette").classList.contains("on")) closePalette(); else if ($("askWrap").classList.contains("open")) { $("askQ").value = ""; askOpen(false); } else if (doc) closeDoc(); else if ($("setSide").classList.contains("on")) settingsOpen(false); else if (island.classList.contains("open")) islandOpen(false); else if (page) closePage(); else if (view.mode !== "today" && !typing) setView({ mode: "today" }, true); }
   else if (e.key === "e" && doc && !typing && $("dEditWrap").hidden) { e.preventDefault(); setMode(true); }
 });
 
 /* ---------- toast + celebrate ---------- */
 let tt;
-function toast(msg, withUndo) {
+function toast(msg, withUndo, ms) {
   $("toastMsg").textContent = msg; $("toastUndo").hidden = !withUndo;
-  $("toast").classList.add("on"); clearTimeout(tt); tt = setTimeout(() => { $("toast").classList.remove("on"); undo = null; }, withUndo ? 4200 : 2200);
+  $("toast").classList.add("on"); clearTimeout(tt); tt = setTimeout(() => { $("toast").classList.remove("on"); undo = null; }, ms || (withUndo ? 4200 : 2200));
 }
 $("toastUndo").onclick = () => { if (undo) { undo(); undo = null; $("toast").classList.remove("on"); } };
 function celebrate(el, n = 22) {

@@ -394,16 +394,16 @@ When an answer is a list, schedule or comparison, it also comes back as a tile o
 ### Today, Ask your notes, and Arrange (generative views)
 
 The desktop opens on **Today**: a card for what you have going on today (the brief line, or today's tasks and events,
-or the next few upcoming items on a quiet day) plus the five most important panels. **All panels** shows the full
-board. Press `/` to focus the ask bar and Esc to return to Today.
+or the next few upcoming items on a quiet day) plus the five most important panels. The grid button in the top bar
+shows **all panels** (and becomes a home button back to Today). The ask bar stays hidden until you press `/` or click
+the search button; Esc closes it, and Esc again returns to Today.
 
 With [voice-controls](https://github.com/7shep/voice-controls) running, the open page also takes spoken commands:
 "Hey Claude, show me …" (or "pull up …") asks, "pin that" pins the new panels, and "go back" / "all panels" switch
 views. voice-controls drops each request in `~/.config/brain/voice.json` (override with `BRAIN_VOICE_QUEUE`); the page
 polls `GET /api/voice`, which returns the last minute of requests to every open tab (each acts on a request once). Keep the Brain tab visible
 (another monitor is fine): background tabs are throttled and may miss a request. With `"default_route": "brain"` in
-voice-controls' config, every request goes to the page ("agent …" still starts an agent, whose result shows under the
-ask bar), and `"speak": false` keeps it silent.
+voice-controls' config, every request goes to the page ("agent …" still starts an agent, whose result pops up as a notice), and `"speak": false` keeps it silent.
 
 When voice-controls is set up in `voice-controls/` next to `app/` (or at `BRAIN_VOICE_CONTROLS`), a **mic button** in
 the top bar starts and stops its listener. It turns the listener on when the page opens, unless you last switched it
