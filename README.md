@@ -185,7 +185,7 @@ brain                                                # start + open;  brain stop
 
 Start your notes from the shapes in [`FORMATS.md`](FORMATS.md). You can also copy `example/` and edit it, or just ask
 Claude Code to draft them from your projects, calendar and email. `BRAIN_NOTES=/some/folder brain` points the app
-somewhere else.
+somewhere else. A checkout with a `personal-notes/` folder inside it uses that folder instead of its parent.
 
 ### Connect Claude Code
 

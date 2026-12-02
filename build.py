@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rebuild INDEX.md from the markdown notes (the browsable view is the `brain` app).
 
-Usage: python3 build.py   (notes folder = parent of this folder, or $BRAIN_NOTES)
+Usage: python3 build.py   (notes folder = $BRAIN_NOTES, else personal-notes/ here, else the parent of this folder)
 Stdlib only. Safe to run any time; the output is fully regenerated.
 """
 import datetime
@@ -10,7 +10,7 @@ import os
 import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NOTES = os.path.abspath(os.path.expanduser(os.environ.get("BRAIN_NOTES") or os.path.dirname(HERE)))
+NOTES = os.path.abspath(os.path.expanduser(os.environ.get("BRAIN_NOTES") or (os.path.join(HERE, "personal-notes") if os.path.isdir(os.path.join(HERE, "personal-notes")) else os.path.dirname(HERE))))
 PROJECTS_DIR = os.path.expanduser(os.environ.get("BRAIN_PROJECTS_DIR", "~/Projects"))
 SKIP_DIRS = {".brain", ".claude", ".git", ".obsidian", "agents", "phone"}  # agents/: run logs; phone/: the phone app's queue and state
 OPEN_TASK = re.compile(r"^\s*[-*] \[ \] (.+)$", re.M)

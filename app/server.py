@@ -2,7 +2,8 @@
 """Brain: a local app over a folder of markdown notes.
 
 Run: python3 app/server.py [--port 4747] [--notes DIR] [--no-open]
-The notes folder defaults to the parent of the brain folder (e.g. ~/Notes/.brain -> ~/Notes);
+The notes folder defaults to personal-notes/ inside the brain folder if it exists, else the brain folder's parent
+(e.g. ~/Notes/.brain -> ~/Notes);
 --notes or $BRAIN_NOTES overrides it.
 Stdlib only (Python 3.9+). Binds to 127.0.0.1. Every API call needs the per-run token that is
 injected into the page, and the Host header must be local, so other websites can't read or write
@@ -33,7 +34,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BRAIN = os.path.dirname(HERE)
 if "--notes" in sys.argv:
     os.environ["BRAIN_NOTES"] = sys.argv[sys.argv.index("--notes") + 1]
-NOTES = os.path.abspath(os.path.expanduser(os.environ.get("BRAIN_NOTES") or os.path.dirname(BRAIN)))
+# personal-notes/ inside the checkout wins over the parent, so a checkout on the Desktop never serves the Desktop
+NOTES = os.path.abspath(os.path.expanduser(os.environ.get("BRAIN_NOTES") or (os.path.join(BRAIN, "personal-notes") if os.path.isdir(os.path.join(BRAIN, "personal-notes")) else os.path.dirname(BRAIN))))
 os.environ["BRAIN_NOTES"] = NOTES
 sys.path.insert(0, BRAIN)
 import build  # noqa: E402  (INDEX.md generator + frontmatter parser)
