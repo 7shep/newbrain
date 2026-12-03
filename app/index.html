@@ -206,7 +206,8 @@ body:not(.paged) .page > * { opacity: 0; transition-delay: 0s; }
 /* a new view (Ask, Today, All) fades its tiles in one after another; backwards fill so hover transforms still work after */
 #board.enter .bt { animation: btIn .9s cubic-bezier(.22, .61, .36, 1) backwards; animation-delay: calc(var(--i, 0) * 90ms); }
 @keyframes btIn { from { opacity: 0; transform: translateY(10px); } }
-@media (prefers-reduced-motion: reduce) { .askwrap.open, .bar .ib.busy, #board.enter .bt { animation: none; } }
+#board.leave .bt { opacity: 0; transform: translateY(-6px); pointer-events: none; transition: opacity .3s ease-in, transform .3s ease-in; }
+@media (prefers-reduced-motion: reduce) { .askwrap.open, .bar .ib.busy, #board.enter .bt { animation: none; } #board.leave .bt { transition: none; } }
 .askbar { width: min(100%, 820px); display: flex; gap: 10px; align-items: center; background: var(--glass, var(--tile)); border: 1px solid var(--line); border-radius: 999px; padding: 8px 8px 8px 22px; box-shadow: var(--tile-shadow); backdrop-filter: blur(14px); transition: border-color .2s; }
 .askbar:focus-within { border-color: var(--accent); }
 .askbar input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font: 500 18px var(--sans); color: var(--ink); padding: 12px 0; }
@@ -925,7 +926,7 @@ const allItems = () => BT.items(S, { ...boardOpts(), all: true, library: true })
 // panels Ask saved (tiles/view-*.md), newest first; only generated ones, as the server would refuse the rest
 const savedPanels = () => ((S && S.tiles) || []).filter(t => t.generated && /^view-/.test(t.slug)).sort((a, b) => String(b.generated_on).localeCompare(String(a.generated_on)));
 // Three views share one board: today (composed hero + top items), ask (Claude's answer + chosen panels), all (the full board).
-let view = { mode: "today" }, enterT = 0;
+let view = { mode: "today" }, enterT = 0, leaveT = 0;
 const blank = x => Object.assign({ key: "", title: "", icon: "doc", score: 0, count: 0, summary: "", spot: null, rows: [], events: null, hero: null, cleared: false, days: null, legend: null, why: "" }, x);
 function todayItem() {
   const next = allItems().find(i => i.key === "next"), d = S.daily && S.daily.date === BrainDaily.day() ? S.daily : null;
@@ -964,13 +965,21 @@ function cleanPanels(list) {
   });
 }
 function setView(v, focusBoard) {
-  view = v;
-  boardW = 0; renderBoard("load"); syncViewUi();
-  if (!reduceMotion.matches) {  // a calm fade-in (restarted by re-adding the class), dropped once done so later renders don't replay it
-    board.classList.remove("enter"); void board.offsetWidth; board.classList.add("enter");
-    clearTimeout(enterT); enterT = setTimeout(() => board.classList.remove("enter"), 2200);
-  }
-  if (focusBoard) setTimeout(() => board.querySelector(".bt")?.focus({ preventScroll: true }), 60);
+  view = v;  // now: voice commands read it before the new tiles are drawn
+  syncViewUi();
+  const motion = !reduceMotion.matches && !document.hidden && board.querySelector(".bt");
+  const show = () => {
+    board.classList.remove("leave");
+    boardW = 0; renderBoard("load");
+    if (!reduceMotion.matches) {  // a calm fade-in (restarted by re-adding the class), dropped once done so later renders don't replay it
+      board.classList.remove("enter"); void board.offsetWidth; board.classList.add("enter");
+      clearTimeout(enterT); enterT = setTimeout(() => board.classList.remove("enter"), 2200);
+    }
+  };
+  // the old tiles fade out first; a timer, not animationend, so a hidden or unpainted page still switches (the last call wins)
+  clearTimeout(leaveT);
+  if (motion) { board.classList.remove("enter"); board.classList.add("leave"); leaveT = setTimeout(show, 320); } else show();
+  if (focusBoard) setTimeout(() => board.querySelector(".bt")?.focus({ preventScroll: true }), motion ? 380 : 60);
 }
 function syncViewUi() {
   const all = view.mode === "all", tg = $("viewToggle");  // an icon for where it takes you: all panels, or back to Today
