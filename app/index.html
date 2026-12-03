@@ -203,7 +203,10 @@ body:not(.paged) .page > * { opacity: 0; transition-delay: 0s; }
 @keyframes askIn { from { opacity: 0; transform: translateY(-6px); } }
 .bar .ib.busy { animation: busyPulse 1.1s ease-in-out infinite; }
 @keyframes busyPulse { 50% { opacity: .45; } }
-@media (prefers-reduced-motion: reduce) { .askwrap.open, .bar .ib.busy { animation: none; } }
+/* a new view (Ask, Today, All) fades its tiles in one after another; backwards fill so hover transforms still work after */
+#board.enter .bt { animation: btIn .9s cubic-bezier(.22, .61, .36, 1) backwards; animation-delay: calc(var(--i, 0) * 90ms); }
+@keyframes btIn { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .askwrap.open, .bar .ib.busy, #board.enter .bt { animation: none; } }
 .askbar { width: min(100%, 820px); display: flex; gap: 10px; align-items: center; background: var(--glass, var(--tile)); border: 1px solid var(--line); border-radius: 999px; padding: 8px 8px 8px 22px; box-shadow: var(--tile-shadow); backdrop-filter: blur(14px); transition: border-color .2s; }
 .askbar:focus-within { border-color: var(--accent); }
 .askbar input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font: 500 18px var(--sans); color: var(--ink); padding: 12px 0; }
@@ -922,7 +925,7 @@ const allItems = () => BT.items(S, { ...boardOpts(), all: true, library: true })
 // panels Ask saved (tiles/view-*.md), newest first; only generated ones, as the server would refuse the rest
 const savedPanels = () => ((S && S.tiles) || []).filter(t => t.generated && /^view-/.test(t.slug)).sort((a, b) => String(b.generated_on).localeCompare(String(a.generated_on)));
 // Three views share one board: today (composed hero + top items), ask (Claude's answer + chosen panels), all (the full board).
-let view = { mode: "today" };
+let view = { mode: "today" }, enterT = 0;
 const blank = x => Object.assign({ key: "", title: "", icon: "doc", score: 0, count: 0, summary: "", spot: null, rows: [], events: null, hero: null, cleared: false, days: null, legend: null, why: "" }, x);
 function todayItem() {
   const next = allItems().find(i => i.key === "next"), d = S.daily && S.daily.date === BrainDaily.day() ? S.daily : null;
@@ -961,9 +964,12 @@ function cleanPanels(list) {
   });
 }
 function setView(v, focusBoard) {
-  view = v;  // now, not in the transition: an unpainted page (another monitor, minimized) delays the callback
-  const go = () => { boardW = 0; renderBoard("load"); syncViewUi(); };
-  document.startViewTransition && !reduceMotion.matches ? document.startViewTransition(go) : go();
+  view = v;
+  boardW = 0; renderBoard("load"); syncViewUi();
+  if (!reduceMotion.matches) {  // a calm fade-in (restarted by re-adding the class), dropped once done so later renders don't replay it
+    board.classList.remove("enter"); void board.offsetWidth; board.classList.add("enter");
+    clearTimeout(enterT); enterT = setTimeout(() => board.classList.remove("enter"), 2200);
+  }
   if (focusBoard) setTimeout(() => board.querySelector(".bt")?.focus({ preventScroll: true }), 60);
 }
 function syncViewUi() {
@@ -1062,9 +1068,9 @@ function renderBoard(how) {
   else blocks = BT.solve(its, cols, cw, { cover: coverLen, fixed });
   const sig = sigOf(blocks), moved = sig !== boardSig; boardSig = sig; boardW = W;
   const g = { cw, rh: BT.ROW, gap: BT.GAP, cover: coverLen, radius: document.documentElement.dataset.family === "swiss" ? 0 : 20 };  // Swiss is square everywhere
-  const html = blocks.map(b => {
+  const html = blocks.map((b, i) => {
     const it = byKey[b.key], r = BT.renderBlock(it, b, g);
-    return `<div class="bt" data-k="${esc(b.key)}" tabindex="0" role="button" aria-label="Open ${esc(it.title)}" style="grid-column:${r.x0 + 1}/span ${r.c};grid-row:${r.y0 + 1}/span ${r.r};view-transition-name:bt-${esc(b.key)}">${r.html}</div>`;
+    return `<div class="bt" data-k="${esc(b.key)}" tabindex="0" role="button" aria-label="Open ${esc(it.title)}" style="grid-column:${r.x0 + 1}/span ${r.c};grid-row:${r.y0 + 1}/span ${r.r};view-transition-name:bt-${esc(b.key)};--i:${Math.min(i, 12)}">${r.html}</div>`;
   }).join("");
   if (html === boardHtml && board.style.getPropertyValue("--cols") == cols) return;  // a poll with nothing new: leave the board alone
   const paint = () => {
