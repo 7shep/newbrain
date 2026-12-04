@@ -78,6 +78,58 @@
   --grain: none; --tile-shadow: 0 1px 2px rgba(0,0,0,.04), 0 2px 8px rgba(0,0,0,.03);
 }
 
+/* ---------- Alpine: crisp frosted icy liquid glass over soft sky/lavender/mint (light) or slate/cobalt (dark) ---------- */
+[data-theme="alpine-light"] {
+  --bg: #dce6f2; --tile: rgba(255,255,255,.54); --panel: rgba(246,250,255,.78); --tile-2: rgba(255,255,255,.46); --tile-3: rgba(255,255,255,.74);
+  --line: rgba(255,255,255,.82); --ink: #17202a; --muted: rgba(23,32,42,.64); --dim: rgba(23,32,42,.42);
+  --accent: #2563eb; --accent-ink: #ffffff; --good: #059669; --good-ink: #ffffff; --bad: #dc2626; --info: #7c3aed; --extra: #d97706;
+  --cover: linear-gradient(150deg, rgba(23,32,42,.74), rgba(37,99,235,.64)); --cover-solid: #1e3a5f; --cover-ink: #ffffff;
+  --room:
+    radial-gradient(44% 38% at 14% 12%, rgba(147,197,253,.48), transparent 72%),
+    radial-gradient(38% 36% at 86% 18%, rgba(196,181,253,.42), transparent 72%),
+    radial-gradient(46% 36% at 72% 88%, rgba(167,243,208,.36), transparent 72%),
+    radial-gradient(34% 30% at 22% 82%, rgba(186,230,253,.44), transparent 72%),
+    linear-gradient(180deg, #eef4fa, #e1ebf6 52%, #d6e1ee);
+  --glass-sheen: linear-gradient(140deg, rgba(255,255,255,.48), rgba(255,255,255,.08) 38%, transparent 60%);
+  --tile-shadow: inset 0 1px 0 rgba(255,255,255,.85), 0 12px 32px -14px rgba(30,58,95,.18);
+  --scrim: rgba(23,32,42,.22);
+}
+[data-theme="alpine-dark"] {
+  --bg: #080d18; --tile: rgba(18,28,48,.56); --panel: rgba(15,23,42,.78); --tile-2: rgba(255,255,255,.07); --tile-3: rgba(255,255,255,.14);
+  --line: rgba(255,255,255,.16); --ink: #eef4ff; --muted: rgba(238,244,255,.68); --dim: rgba(238,244,255,.44);
+  --accent: #38bdf8; --accent-ink: #041524; --good: #34d399; --good-ink: #041811; --bad: #f87171; --info: #a78bfa; --extra: #fbbf24;
+  --cover: linear-gradient(150deg, rgba(11,17,32,.72), rgba(30,58,138,.42)); --cover-solid: #0f172a; --cover-ink: #eef4ff;
+  --room:
+    radial-gradient(42% 36% at 16% 14%, rgba(56,189,248,.22), transparent 72%),
+    radial-gradient(38% 36% at 86% 20%, rgba(167,139,250,.2), transparent 72%),
+    radial-gradient(44% 34% at 72% 88%, rgba(52,211,153,.14), transparent 72%),
+    radial-gradient(32% 28% at 22% 82%, rgba(37,99,235,.2), transparent 72%),
+    linear-gradient(180deg, #0b1120, #080d18 55%, #050810);
+  --glass-sheen: linear-gradient(140deg, rgba(255,255,255,.14), rgba(255,255,255,.03) 38%, transparent 60%);
+  --tile-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 14px 36px -14px rgba(0,0,0,.65);
+  --scrim: rgba(2,6,15,.46);
+}
+[data-family="alpine"] {
+  --sans: "Inter", -apple-system, "SF Pro Text", system-ui, sans-serif; --display: "Inter Tight", var(--sans);
+  --grain: none; --bg-image: var(--room);
+  --glass: blur(26px) saturate(165%); --glass-strong: blur(44px) saturate(175%);
+}
+html[data-family="alpine"] { background: var(--bg); }
+html[data-family="alpine"] body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--room); pointer-events: none; }
+[data-family="alpine"] .bt-outline path { stroke: rgba(255,255,255,.78); }
+[data-tone="dark"][data-family="alpine"] .bt-outline path { stroke: rgba(255,255,255,.18); }
+[data-family="alpine"] .bt:hover .bt-outline path { stroke: rgba(255,255,255,.95); }
+[data-tone="dark"][data-family="alpine"] .bt:hover .bt-outline path { stroke: rgba(255,255,255,.38); }
+[data-family="alpine"] .bt:has(.r-hero) .bt-outline path { fill: rgba(23,32,42,.62); stroke: rgba(255,255,255,.45); }
+[data-tone="dark"][data-family="alpine"] .bt:has(.r-hero) .bt-outline path { fill: rgba(8,14,28,.58); stroke: rgba(255,255,255,.18); }
+[data-family="alpine"] :is(.tile, .chip, .capture-btn, .toast, .stat, .deck) { -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); }
+[data-family="alpine"] :is(.page, .drawer, .palette, .sheet, .pop) { -webkit-backdrop-filter: var(--glass-strong); backdrop-filter: var(--glass-strong); }
+[data-family="alpine"] :is(.tile:not(.cover), .page, .palette, .bt-strip, .stat) { background-image: var(--glass-sheen); }
+[data-family="alpine"] :is(.pill, .ib, .chip, .capture-btn, .bt-all, .bt-btn, .kind, .seg, .seg button) { border-radius: 999px; }
+[data-family="alpine"] :is(.seg button.on, .kind.on, .themes .modes button.on, .modes .pill.on) { background: #fff; color: #17202a; border-color: #fff; box-shadow: 0 2px 10px rgba(23,32,42,.12); }
+[data-family="alpine"] .toast { background: color-mix(in srgb, var(--ink) 78%, transparent); border-radius: 999px; }
+[data-family="alpine"] .scrim.on { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+
 /* ---------- Glass: frosted "liquid glass" tiles, bars and panels floating over a soft, warm room ---------- */
 /* --room paints the scene behind everything (fixed, so the glass has something to refract); --glass is the
    backdrop-filter the frosted surfaces use, --glass-sheen the light catching their top-left edge. */

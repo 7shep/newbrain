@@ -154,8 +154,9 @@ kbd { font: 500 11px var(--mono); border: 1px solid var(--line); border-radius: 
 .bt:focus-visible { outline-offset: 4px; border-radius: 20px; }
 body:not(.scroll) #grid { display: block; }
 body:not(.scroll) #grid > :not(.full) { display: none !important; }
-body.scroll .board { display: none; }
-body.paged .board, body.paged #grid { filter: brightness(.42) saturate(.8); }
+body.scroll .board, body.scroll .stage { display: none; }
+#board[hidden], #stage[hidden] { display: none; }
+body.paged .board, body.paged #grid, body.paged .stage { filter: brightness(.42) saturate(.8); }
 ::view-transition-group(*) { animation-duration: .45s; animation-timing-function: var(--ease); }
 ::view-transition-old(*), ::view-transition-new(*) { height: 100%; width: 100%; object-fit: none; object-position: left top; animation-duration: .25s; }
 .tscrim { position: fixed; inset: 0; z-index: 16; display: none; }
@@ -473,7 +474,7 @@ a.it-row:hover { background: var(--tile-2); }
 [data-family="glass"] :is(.drawer textarea, .brainstorm input, .md pre, .map .stage) { background: var(--tile-2); }
 [data-family="glass"] .drawer { top: 12px; right: 12px; bottom: 12px; width: min(820px, calc(100% - 24px)); border: 1px solid var(--line); border-radius: 28px; overflow: hidden; }
 [data-family="glass"] .drawer.side { width: min(460px, calc(100% - 24px)); }
-[data-family="glass"] body.paged :is(.board, #grid) { filter: none; }
+[data-family="glass"] body.paged :is(.board, #grid, .stage) { filter: none; }
 [data-family="glass"] body.paged .tscrim { background: var(--scrim); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 [data-family="glass"] .page .tile { -webkit-backdrop-filter: none; backdrop-filter: none; }
 </style>
@@ -485,6 +486,8 @@ a.it-row:hover { background: var(--tile-2); }
 <script src="daily.js"></script>
 <link rel="stylesheet" href="study.css">
 <script src="study.js"></script>
+<link rel="stylesheet" href="stage.css">
+<script src="stage.js"></script>
 
 <div class="bar">
   <h1 id="greet">Brain</h1>
@@ -508,6 +511,7 @@ a.it-row:hover { background: var(--tile-2); }
   <div class="sr" id="viewTitle" aria-live="polite"></div>
 </div>
 <main class="board" id="board" aria-label="Today"></main>
+<main class="stage" id="stage" aria-label="Today" hidden></main>
 <div class="tscrim" id="tScrim"></div>
 <section class="page" id="page" role="dialog" aria-modal="true" aria-labelledby="pageTitle"><header><h2 id="pageTitle"></h2><span class="meta" id="pageMeta"></span><button class="pill sm" id="pageDone">Done</button></header><div class="bt-strip" id="pageStrip"></div><div class="ui" id="pageUi"></div></section>
 <div class="md" id="statsBox" hidden></div>
@@ -928,21 +932,8 @@ const savedPanels = () => ((S && S.tiles) || []).filter(t => t.generated && /^vi
 // Three views share one board: today (composed hero + top items), ask (Claude's answer + chosen panels), all (the full board).
 let view = { mode: "today" }, enterT = 0, leaveT = 0;
 const blank = x => Object.assign({ key: "", title: "", icon: "doc", score: 0, count: 0, summary: "", spot: null, rows: [], events: null, hero: null, cleared: false, days: null, legend: null, why: "" }, x);
-function todayItem() {
-  const next = allItems().find(i => i.key === "next"), d = S.daily && S.daily.date === BrainDaily.day() ? S.daily : null;
-  const evs = ((next && next.events) || []).filter(e => /^(today|tmrw)/.test(e[0])), nToday = evs.filter(e => e[0].startsWith("today")).length;
-  const open = ((d && d.tasks) || []).filter(t => !t.done), nTasks = ((d && d.tasks) || []).length;
-  const plain = `${open.length} task${open.length === 1 ? "" : "s"} · ${nToday} event${nToday === 1 ? "" : "s"} today`;
-  return blank({ key: "today", title: "Today", icon: "cal", score: 100, count: open.length, summary: plain, why: "your day",
-    // a quiet day shows what's next instead of an empty card
-    hero: { headline: (d && d.brief && d.brief.line) || plain, keepDek: true, side: (evs.length || open.length ? [...evs.map(e => `${e[0]} · ${e[1]}`), ...open.map(t => `To do · ${t.text}`)]
-      : ((next && next.events) || []).slice(0, 3).map(e => `Next · ${e[0]} · ${e[1]}`)).slice(0, 6),
-      dek: new Date().toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" }) + (nTasks ? ` · ${nTasks - open.length} of ${nTasks} done` : ""),
-      acts: [{ label: "Open today's list", act: "open-section", arg: "daily" }] } });
-}
 function viewItems() {
   if (view.mode === "all") return BT.items(S, boardOpts());
-  if (view.mode === "today") return [todayItem(), ...BT.items(S, boardOpts()).filter(i => i.key !== "cover" && i.key !== "daily").slice(0, 5)];
   const byKey = Object.fromEntries(allItems().map(i => [i.key, i]));
   const out = [blank({ key: "answer", title: view.title, icon: "spark", score: 100, hero: { headline: view.title, side: [], dek: view.answer, keepDek: true,
     acts: [{ label: "← Today", act: "home" }, ...(view.panels.some(p => /^t:view-/.test(p.key || "") && !p.pinned) ? [{ label: "Pin to board", act: "pin" }] : [])] } })];
@@ -1003,7 +994,7 @@ let asking = false;
 $("askForm").addEventListener("submit", async e => {
   e.preventDefault();
   const input = $("askQ"), btn = $("askBtn"), bar = $("askForm"), q = input.value.trim(); if (!q || !S || asking) return;
-  asking = true; input.readOnly = btn.disabled = true; btn.textContent = "Thinking…"; bar.setAttribute("aria-busy", "true");
+  asking = true; input.readOnly = btn.disabled = true; btn.textContent = "Thinking…"; bar.setAttribute("aria-busy", "true"); drawVoicePill();
   ["askOpen", "micBtn"].forEach(id => $(id).classList.add("busy")); $("askOpen").title = "Thinking about: " + q;
   const items = [...BT.items(S, boardOpts()).slice(0, 40).map(i => ({ key: i.key, title: i.title, score: i.score, summary: String(i.summary || "").slice(0, 140), why: String(i.why || "").slice(0, 140) })),
     ...savedPanels().slice(0, 40).map(t => ({ key: "t:" + t.slug, title: t.title, score: 0, summary: String(t.summary || "").slice(0, 140), why: "saved panel", saved: true }))];
@@ -1014,7 +1005,7 @@ $("askForm").addEventListener("submit", async e => {
     load("act");  // picks up the panels this ask saved (S.tiles, Settings)
   } catch (err) { toast(err.message, false, 6000); }
   finally {
-    asking = false; input.readOnly = btn.disabled = false; btn.textContent = "Ask"; bar.removeAttribute("aria-busy");
+    asking = false; input.readOnly = btn.disabled = false; btn.textContent = "Ask"; bar.removeAttribute("aria-busy"); drawVoicePill();
     ["askOpen", "micBtn"].forEach(id => $(id).classList.remove("busy")); $("askOpen").title = "Ask your notes (/)";
   }
 });
@@ -1031,7 +1022,7 @@ async function pinPanels(btn) {
 let voiceBusy = false, voiceQueue = [], voiceSeen = new Set(), voiceFirst = true;
 // The mic button starts and stops voice-controls. On by default: each page load turns it on unless you switched it off.
 let micOn = false, micHold = 0, micTried = false;
-function micShow(on) { micOn = on; $("micBtn").setAttribute("aria-pressed", on); $("micBtn").title = on ? "Voice controls on (click to stop listening)" : "Voice controls off (click to listen)"; }
+function micShow(on) { micOn = on; $("micBtn").setAttribute("aria-pressed", on); $("micBtn").title = on ? "Voice controls on (click to stop listening)" : "Voice controls off (click to listen)"; drawVoicePill(); }
 function micSync(v) {
   $("micBtn").hidden = !v.listener; if (!v.listener) return;
   if (!micTried && !v.listening && localStorage.getItem("brain.voiceOff") !== "1") { micTried = true; micSet(true); return; }
@@ -1054,7 +1045,7 @@ async function pollVoice() {
       const r = voiceQueue[0];
       if (asking && (r.cmd === "view" || r.cmd === "pin")) break;  // one ask at a time, and "pin that" pins its result
       if (r.cmd === "view") { $("askQ").value = r.q; $("askForm").requestSubmit(); }
-      else if (r.cmd === "pin") { if (view.mode === "ask") pinPanels(board.querySelector('[data-act="pin"]') || {}); }  // the button may not be drawn yet
+      else if (r.cmd === "pin") { if (view.mode === "ask") pinPanels(document.querySelector('[data-act="pin"]') || {}); }  // the button may not be drawn yet
       else if (r.cmd === "done") toast(r.q, false, 9000);
       else setView({ mode: r.cmd === "all" ? "all" : "today" }, true);
       voiceQueue.shift();
@@ -1068,6 +1059,11 @@ addEventListener("keydown", e => {  // "/" focuses the ask bar, like a search sh
 });
 function renderBoard(how) {
   if (layout !== "tiles" || !S) return;
+  if (view.mode !== "all") {  // Today and Ask live in the split stage; the board is cleared so All panels repaints it
+    board.hidden = true; board.innerHTML = boardHtml = ""; boardSig = ""; blocks = [];
+    stage.hidden = false; renderStage(how); return;
+  }
+  stage.hidden = true; board.hidden = false;
   const its = viewItems(), byKey = Object.fromEntries(its.map(i => [i.key, i])), fixed = view.mode !== "all" || !!S.layout?.length;
   const W = board.clientWidth, cols = BT.colsFor(W), cw = (W - (cols - 1) * BT.GAP) / cols, sigOf = bs => JSON.stringify(bs.map(b => [b.key, b.cells]));
   tileList = its;
@@ -1089,6 +1085,142 @@ function renderBoard(how) {
   };
   if (how === "act" && moved && document.startViewTransition && !reduceMotion.matches) document.startViewTransition(paint); else paint();
 }
+
+/* ---------- Split Focus Stage (today + ask): app/stage.js computes the data, this draws #stage ---------- */
+const stage = $("stage");
+let stageDay = 0, stageTab = "actions", stageFilter = "all", stageHtml = "";
+const RING_C = 2 * Math.PI * 24;
+// the voice pill's words follow the state; drawVoicePill repaints only the pill, renderStage writes the same words
+function voiceState() {
+  if (asking) return { label: "Thinking…", right: "THINKING", on: true };
+  if (view.mode === "ask") return { label: view.title, right: "ASK VIEW", on: false };
+  if (micOn) return { label: 'Listening · say "show me…" or press /', right: "VOICE READY", on: false };
+  return { label: "Press / to ask your notes", right: "PRESS /", on: false };
+}
+function drawVoicePill() {
+  const el = document.querySelector("#stage .st-voice"); if (!el) return;
+  const v = voiceState();
+  el.querySelector(".st-vtxt").textContent = v.label; el.querySelector(".st-vr").textContent = v.right;
+  el.querySelector(".st-vbars").classList.toggle("on", v.on);
+}
+function panelHtml(it) {
+  const rows = (it.rows || []).slice(0, 6).map(r => { const [a, b] = Array.isArray(r) ? r : [r];
+    return `<div class="st-prow"><span>${esc(a)}</span><span class="st-muted">${esc(b ?? "")}</span></div>`; }).join("");
+  const head = `<span class="st-ptitle">${esc(it.title)}</span>${it.count ? `<span class="st-count">${esc(it.count)}</span>` : ""}`;
+  const clickable = !/^v:/.test(it.key || "");
+  return `<section class="st-card st-panel">${clickable ? `<button class="st-phead" type="button" data-act="open" data-k="${esc(it.key)}">${head}</button>` : `<div class="st-phead">${head}</div>`}${it.summary ? `<p class="st-muted st-sum">${esc(it.summary)}</p>` : ""}${rows}</section>`;
+}
+function renderStage(how) {
+  if (!S) return;
+  const today = BrainDaily.day(), opts = { today }, ask = view.mode === "ask";
+  const days = BrainStage.timelineDays(S, opts), day = days[stageDay] || days[0];
+  const v = voiceState();
+  const voice = `<button class="st-voice" type="button" data-act="voice"><span class="st-vbars${v.on ? " on" : ""}" aria-hidden="true"><i class="st-vbar"></i><i class="st-vbar"></i><i class="st-vbar"></i><i class="st-vbar"></i><i class="st-vbar"></i></span><span class="st-vtxt">${esc(v.label)}</span><span class="st-vr">${esc(v.right)}</span></button>`;
+
+  let left;
+  if (ask) {
+    const pin = view.panels.some(p => /^t:view-/.test(p.key || "") && !p.pinned);
+    left = `<div class="st-top"><button class="st-pill" type="button" data-act="home">← Today</button><span class="st-chip">Ask</span>${pin ? '<button class="st-pill" type="button" data-act="pin">Pin to board</button>' : ""}</div>
+      <section class="st-card st-answer"><h2>${esc(view.title)}</h2><p>${esc(view.answer)}</p></section>
+      ${viewItems().filter(i => i.key !== "answer").map(panelHtml).join("")}`;
+  } else {
+    const open = ((S.daily && S.daily.date === today && S.daily.tasks) || []).filter(t => t && !t.done).length, nEv = days[0].events.length;
+    const headline = S.daily && S.daily.date === today && S.daily.brief && S.daily.brief.line
+      ? S.daily.brief.line : `${open} task${open === 1 ? "" : "s"} · ${nEv} event${nEv === 1 ? "" : "s"} today`;
+    const cur = S.study && S.study.active;
+    const focus = `<button class="st-pill st-focus${cur ? " on" : ""}" type="button" data-act="open" data-k="study">${cur ? `<span class="st-dot st-live" aria-hidden="true"></span>Focusing · ${esc(cur.course || "Study")}` : "Start focus"}</button>`;
+    const dayTabs = days.map((d, i) => `<button class="st-pill st-day${i === stageDay ? " on" : ""}" type="button" data-act="day" data-i="${i}" aria-pressed="${i === stageDay}">${esc(d.label)} <b>${esc(d.num)}</b></button>`).join("");
+    const rows = day.events.map(ev => {
+      const time = ev.start ? `${esc(ev.start)}${ev.end ? "–" + esc(ev.end) : ""}` : "all day";
+      const read = ev.start ? `${ev.start}${ev.end ? "–" + ev.end : ""} · ${ev.title}` : ev.title;
+      const kind = ev.kind === "assessment" ? "assess" : ev.kind === "nudge" ? "nudge" : "up";
+      return `<button class="st-ev st-k-${kind}" type="button" data-act="open" data-k="${esc(ev.openKey)}" data-read="${esc(read)}">
+        <span class="st-bar" aria-hidden="true"></span>
+        <span class="st-evt"><span class="st-tt"><b>${esc(ev.title)}</b>${ev.isAssessment ? '<em class="st-exam">EXAM / DUE</em>' : ""}</span>${ev.detail ? `<small>${esc(ev.detail)}</small>` : ""}</span>
+        <span class="st-time">${time}</span></button>`;
+    }).join("");
+    const gap = day.gap ? `<div class="st-gap"><span>+ ${esc(day.gap.label)} (${esc(day.gap.start)}–${esc(day.gap.end)})</span>${stageDay === 0 && !((S.daily && S.daily.date === today && S.daily.tasks) || []).some(t => t && t.text === `Focus block ${day.gap.start}–${day.gap.end}`) ? `<button class="st-pill sm" type="button" data-act="lock" data-start="${esc(day.gap.start)}" data-end="${esc(day.gap.end)}">Lock focus block</button>` : ""}</div>` : "";
+    left = `<header class="st-head"><span class="st-chip">Today</span><h2>${esc(headline)}</h2>${focus}</header>
+      <section class="st-card st-timeline"><div class="st-tl-top"><div class="st-days">${dayTabs}</div><span class="st-muted st-tag">${esc(day.tag)} · ${day.events.length} block${day.events.length === 1 ? "" : "s"}</span></div>
+        <div class="st-events">${rows || '<p class="st-muted">Nothing scheduled</p>'}${gap}</div>
+        <p class="st-read" aria-live="polite">Hover a block to inspect · click a day to switch</p></section>`;
+  }
+
+  // right: the orbit of rings, then Actions / Agents / Projects
+  const rings = BrainStage.orbitRings(S, opts);
+  const ringHtml = rings.map(r => `<button class="st-ring" type="button" data-act="open" data-k="${esc(r.section)}" title="${esc(`${r.label}: ${r.pct}% · ${r.detail}`)}">
+      ${r.badge ? `<span class="st-badge">${esc(r.badge)}</span>` : ""}
+      <span class="st-dial"><svg class="st-svg" viewBox="0 0 56 56" aria-hidden="true"><circle class="st-track" cx="28" cy="28" r="24"/><circle class="st-arc" cx="28" cy="28" r="24" style="stroke:var(${esc(r.colorVar)});stroke-dasharray:${RING_C.toFixed(2)};stroke-dashoffset:${(RING_C * (1 - r.pct / 100)).toFixed(2)}"/></svg><span class="st-pct">${r.pct}%</span></span>
+      <span class="st-lbl">${esc(r.label)}</span><span class="st-sub">${esc(r.sub)}</span><span class="st-det">${esc(r.detail)}</span></button>`).join("");
+  const items = BrainStage.actionItems(S, opts), openN = items.filter(i => !i.done).length;
+  const agents = Array.isArray(S.agents) ? S.agents.filter(Boolean) : null;
+  if (stageTab === "agents" && !agents) stageTab = "actions";
+  const projects = (Array.isArray(S.projects) ? S.projects : []).filter(p => p && !p.archived);
+  const tab = (k, label) => `<button class="st-tab${stageTab === k ? " on" : ""}" type="button" role="tab" aria-selected="${stageTab === k}" data-act="tab" data-tab="${k}">${label}</button>`;
+  const tabs = `<div class="st-tabs" role="tablist">${tab("actions", `Actions (${openN} open)`)}${agents ? tab("agents", `Agents (${agents.filter(a => a.status === "running" || a.status === "queued").length} live)`) : ""}${tab("projects", `Projects (${projects.length})`)}</div>`;
+  let body;
+  if (stageTab === "actions") {
+    const filters = [["all", "All"], ["due", "Due"], ["people", "People"], ["agent", "Agent"]]
+      .map(([k, l]) => `<button class="st-pill sm${stageFilter === k ? " on" : ""}" type="button" data-act="filter" data-f="${k}" aria-pressed="${stageFilter === k}">${l}</button>`).join("");
+    const list = items.filter(i => stageFilter === "all" || i.kind === stageFilter).map(i => {
+      const lead = i.dailyId != null
+        ? `<input class="st-check" type="checkbox" data-check="${esc(i.dailyId)}" ${i.done ? "checked" : ""} aria-label="Done: ${esc(i.text)}">`
+        : '<span class="st-dotsm" aria-hidden="true"></span>';
+      return `<div class="st-row st-act${i.done ? " done" : ""}">${lead}<button class="st-atxt" type="button" data-act="item" data-k="${esc(i.openKey || "")}" data-path="${esc(i.openPath || "")}">${esc(i.text)}</button><span class="st-meta${i.isAssessment ? " assess" : ""}">${esc(i.meta)}</span></div>`;
+    }).join("");
+    body = `<div class="st-filters">${filters}</div>${list || '<p class="st-muted">Nothing waiting.</p>'}`;
+  } else if (stageTab === "agents") {
+    const newest = agents.slice().sort((a, b) => String(b.finished || b.queued || "").localeCompare(String(a.finished || a.queued || ""))).slice(0, 6);
+    body = `<div class="st-filters"><button class="st-pill sm" type="button" data-act="open" data-k="agents">+ New</button></div>` + (newest.map(a => {
+      const status = String(a.status || ""), at = String(a.finished || a.queued || "").slice(11, 16);
+      return `<button class="st-row st-agent" type="button" data-act="open" data-k="agents"><span class="st-dot s-${esc(status)}" aria-hidden="true"></span><span class="st-atxt">${esc(a.text || a.file || "")}</span><span class="st-meta">${esc(status)}${at ? " · " + esc(at) : ""}</span></button>`;
+    }).join("") || '<p class="st-muted">No agents yet.</p>');
+  } else {
+    body = projects.slice(0, 6).map(p => `<button class="st-row st-proj" type="button" data-act="doc" data-path="${esc(p.path || "")}"><span class="st-ptitle">${esc(p.title || "")}</span><span class="st-muted st-one">${esc((p.meta && p.meta.summary) || p.tldr || "")}</span></button>`).join("")
+      || '<p class="st-muted">No projects.</p>';
+  }
+
+  const html = `<div class="st-col st-left">${left}${voice}</div>
+    <aside class="st-col st-right"><section class="st-glass st-orbit">
+      <div class="st-rings${rings.length === 4 ? " four" : ""}">${ringHtml}</div>${tabs}<div class="st-body">${body}</div>
+    </section></aside>`;
+  if (html !== stageHtml) stage.innerHTML = stageHtml = html;
+  if (how === "load" && !reduceMotion.matches) {  // a short rise on the left column when the page first shows (or a view switches)
+    const l = stage.querySelector(".st-left");
+    if (l) { l.classList.remove("st-enter"); void l.offsetWidth; l.classList.add("st-enter"); setTimeout(() => l.classList.remove("st-enter"), 400); }
+  }
+}
+async function lockFocus(btn) {
+  const body = { action: "add", id: crypto.randomUUID().replace(/-/g, "").slice(0, 16), text: `Focus block ${btn.dataset.start}–${btn.dataset.end}`, date: BrainDaily.day() };
+  btn.disabled = true;
+  try { await api("/api/daily", body); S.daily = BrainDaily.apply(S.daily, body); renderDaily(); renderStage("act"); await load("act"); }
+  catch (err) { btn.disabled = false; toast(err.message); }
+}
+stage.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]"); if (!el) return;
+  const a = el.dataset.act;
+  if (a === "open") openTile(el.dataset.k, el);
+  else if (a === "item") el.dataset.path ? openDoc(el.dataset.path) : openTile(el.dataset.k, el);
+  else if (a === "doc") { if (el.dataset.path) openDoc(el.dataset.path); }
+  else if (a === "day") { stageDay = Number(el.dataset.i); renderStage("day"); stage.querySelector(`[data-act="day"][data-i="${stageDay}"]`)?.focus(); }
+  else if (a === "tab") { stageTab = el.dataset.tab; renderStage("tab"); stage.querySelector(`[data-act="tab"][data-tab="${stageTab}"]`)?.focus(); }
+  else if (a === "filter") { stageFilter = el.dataset.f; renderStage("filter"); stage.querySelector(`[data-act="filter"][data-f="${stageFilter}"]`)?.focus(); }
+  else if (a === "home") setView({ mode: "today" }, true);
+  else if (a === "pin") pinPanels(el);
+  else if (a === "voice") askOpen(true);
+  else if (a === "lock") lockFocus(el);
+});
+stage.addEventListener("change", async e => {  // a daily task ticked in the Actions list
+  const cb = e.target; if (!cb.matches("input[data-check]")) return;
+  const body = { action: "set", id: cb.dataset.check, done: cb.checked, date: BrainDaily.day() };
+  cb.disabled = true;
+  try { await api("/api/daily", body); S.daily = BrainDaily.apply(S.daily, body); renderDaily(); renderStage("act"); await load("act"); }
+  catch (err) { cb.checked = !cb.checked; cb.disabled = false; toast(err.message); }
+});
+["mouseover", "focusin"].forEach(t => stage.addEventListener(t, e => {  // the footer readout names the block under the pointer or focus
+  const r = e.target.closest ? e.target.closest("[data-read]") : null, rd = stage.querySelector(".st-read");
+  if (r && rd) rd.textContent = r.dataset.read;
+}));
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (board.clientWidth !== boardW) renderBoard("resize"); }, 150); });
 document.addEventListener("brain-theme", () => renderBoard("resize"));
 function setLayout(v) {

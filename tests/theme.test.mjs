@@ -18,7 +18,8 @@ vm.runInNewContext(readFileSync(new URL("../app/theme.js", import.meta.url), "ut
 const { resolve, FAMILIES } = win.BrainTheme;
 
 test("unlocked: every family is offered and a pick keeps its family", () => {
-  assert.deepEqual(Object.keys(FAMILIES), ["classic", "brain", "glass", "phosphor", "riso", "swiss", "macglass"]);
+  assert.deepEqual(Object.keys(FAMILIES), ["alpine", "classic", "brain", "glass", "phosphor", "riso", "swiss", "macglass"]);
+  assert.equal(resolve("alpine/dark").id, "alpine-dark");
   assert.equal(resolve("swiss/dark").id, "swiss-dark");
   assert.equal(resolve("macglass/dark").id, "macglass-dark");
 });
@@ -30,4 +31,19 @@ test("auto on a family with no auto mode falls back instead of throwing (Setting
 test("every family resolves under every mode the picker can pass it", () => {
   for (const f of Object.keys(FAMILIES)) for (const m of ["auto", "light", "softdark", "ink", "green", "nope"])
     assert.ok(resolve(`${f}/${m}`).id.startsWith(f + "-"));
+});
+
+test("unknown or empty choice falls back to alpine/auto respecting prefers-color-scheme", () => {
+  assert.deepEqual({ ...resolve(null) }, { family: "alpine", mode: "auto", id: "alpine-light", tone: "light" });
+  assert.deepEqual({ ...resolve("") }, { family: "alpine", mode: "auto", id: "alpine-light", tone: "light" });
+
+  const darkWin = {
+    ...win,
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    document: { documentElement: { dataset: {} }, querySelector: () => null, dispatchEvent() {} },
+  };
+  darkWin.window = darkWin;
+  vm.runInNewContext(readFileSync(new URL("../app/theme.js", import.meta.url), "utf8"), darkWin);
+  assert.deepEqual({ ...darkWin.BrainTheme.resolve(null) }, { family: "alpine", mode: "auto", id: "alpine-dark", tone: "dark" });
+  assert.deepEqual({ ...darkWin.BrainTheme.resolve("") }, { family: "alpine", mode: "auto", id: "alpine-dark", tone: "dark" });
 });

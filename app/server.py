@@ -1138,7 +1138,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             with open(asset, "rb") as f:
                 ctype = {".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf"}.get(os.path.splitext(asset)[1])
                 return self.send(200, f.read(), ctype or mimetypes.guess_type(asset)[0] or "application/octet-stream")
-        if url.path in ("/theme.css", "/theme.js", "/tiles.css", "/tiles.js", "/daily.css", "/daily.js", "/study.css", "/study.js"):  # shared with the phone app
+        if url.path in ("/theme.css", "/theme.js", "/tiles.css", "/tiles.js", "/daily.css", "/daily.js", "/study.css", "/study.js", "/stage.css", "/stage.js"):  # shared with the phone app
             with open(os.path.join(HERE, url.path[1:]), "rb") as f:
                 return self.send(200, f.read(), "text/css; charset=utf-8" if url.path.endswith("css") else "text/javascript; charset=utf-8")
         if not self.authed():

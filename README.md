@@ -21,7 +21,7 @@ act on them.
 - **Edit in place:** every note, person and project page opens in a side panel with a live markdown preview. ⌘S saves the file.
 - **Reopen anything:** copy the command to resume a past Claude chat, open a project in VS Code, or open its live site.
 - **Map of everything:** if you've run graphify on your notes (`graphify-out/graph.json`), a Map tile draws the knowledge graph in the app's colours. Hover a dot to see its links, click to open its note, use the legend to focus one cluster, or search it: type a few letters and it suggests matching ideas and clusters, then flies to the one you pick.
-- **Themes:** seven families, each with its own modes: Classic and Brain (Light, Soft light, Dark, Soft dark, or Auto to follow your system), Glass (the default: Light, Dark or Auto, frosted "liquid glass" tiles, bars and panels floating over a soft, warm room), Mac glass (Light, Dark or Auto: see-through in the Mac app, where the desktop shows through), plus three unique ones, Phosphor, Riso and Swiss. Pick one in **Settings** on either device (`LOCK` at the top of `app/theme.js` can pin the picker to one family); with **Sync theme** on (the default, a switch on each) the other follows (shared through `claude/theme.json`), and off each keeps its own.
+- **Themes:** eight families, each with its own modes: Alpine (the default: Light, Dark or Auto, crisp icy frosted glass over a soft sky, lavender and mint room), Classic and Brain (Light, Soft light, Dark, Soft dark, or Auto to follow your system), Glass (Light, Dark or Auto, frosted "liquid glass" tiles, bars and panels floating over a soft, warm room), Mac glass (Light, Dark or Auto: see-through in the Mac app, where the desktop shows through), plus three unique ones, Phosphor, Riso and Swiss. Pick one in **Settings** on either device (`LOCK` at the top of `app/theme.js` can pin the picker to one family); with **Sync theme** on (the default, a switch on each) the other follows (shared through `claude/theme.json`), and off each keeps its own.
 - **Everything we've done:** one self-contained note per session, in a full-width timeline.
 - **People & me:** your profile and contacts, in the People tile on the board.
 - **On your phone:** a home-screen app with the cover, Up next, Notes to self, projects, ideas, habits and capture. It works with your laptop off, using a private GitHub repo as the backend. [Set it up →](#on-your-phone)
@@ -395,10 +395,14 @@ When an answer is a list, schedule or comparison, it also comes back as a tile o
 
 ### Today, Ask your notes, and Arrange (generative views)
 
-The desktop opens on **Today**: a card for what you have going on today (the brief line, or today's tasks and events,
-or the next few upcoming items on a quiet day) plus the five most important panels. The grid button in the top bar
-shows **all panels** (and becomes a home button back to Today). The ask bar stays hidden until you press `/` or click
-the search button; Esc closes it, and Esc again returns to Today.
+The desktop opens on **Today**, a split focus stage. The left side has a four-day timeline of events and nudges (assessments
+get an EXAM / DUE badge, and the largest free gap of the day shows as a dashed row; **Lock focus block** on today's gap adds
+a daily task for it), a focus button that shows the active study session, and a voice pill. The right side has progress
+rings for Daily tasks, Study focus and Routines, plus a fourth "Test / Assign" ring only when an exam, quiz, assignment or
+lab is due today, and **Actions / Agents / Projects** tabs. The grid button in the top bar shows **all panels** (and
+becomes a home button back to Today). The ask bar stays hidden until you press `/` or click the search button; Esc closes
+it, and Esc again returns to Today. An answer takes over the left side of the stage, and **← Today** goes back. New
+browsers default to the **Alpine** theme family; an existing theme pick is kept.
 
 With [voice-controls](https://github.com/7shep/voice-controls) running, the open page also takes spoken commands:
 "Hey Claude, show me …" (or "pull up …") asks, "pin that" pins the saved panels to the board, and "go back" / "all panels" switch
