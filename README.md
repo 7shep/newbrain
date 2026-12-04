@@ -18,8 +18,8 @@ What this fork changes is mostly the desktop app and what runs around it:
   answer with its own widgets (a progress ring, a timed plan, a checklist) when you ask something. The right side is
   constant: rings for daily tasks, study focus and routines (plus a Test / Assign ring on days something is due) and
   Actions / Agents / Projects tabs. The full tile board is still one click away under All panels.
-- **Ask your notes and Arrange:** Claude builds a view around a question, saves the panels it composes and reuses them,
-  and can re-rank the board. Ask reads the notes read-only.
+- **Ask your notes:** Claude builds a view around a question, saves the panels it composes and reuses them. Ask reads
+  the notes read-only.
 - **Voice:** [voice-controls](https://github.com/7shep/voice-controls) drives the page ("show me …", "pin that",
   "go back"), with a mic button to start and stop the listener.
 - **Study sessions and daily tasks:** a study timer with session history, and a daily checklist generated from study
@@ -426,15 +426,16 @@ queue run (`python3 app/phone.py personal-notes`) uses your existing Claude Code
 
 When an answer is a list, schedule or comparison, it also comes back as a tile on the board (see below).
 
-### Today, Ask your notes, and Arrange (generative views)
+### Today and Ask your notes (generative views)
 
 The desktop opens on **Today**, a split focus stage. The left side has a four-day timeline of events and nudges (assessments
 get an EXAM / DUE badge, and the largest free gap of the day shows as a dashed row; **Lock focus block** on today's gap adds
-a daily task for it), a focus button that shows the active study session, and a voice pill. The right side has progress
+a daily task for it), and a focus button that shows the active study session. The right side has progress
 rings for Daily tasks, Study focus and Routines, plus a fourth "Test / Assign" ring only when an exam, quiz, assignment or
-lab is due today, and **Actions / Agents / Projects** tabs. The grid button in the top bar shows **all panels** (and
+lab is due today, and **Actions / Agents / Projects** tabs (each lists the first few, with **View all** when there are more). The grid button in the top bar shows **all panels** (and
 becomes a home button back to Today). The ask bar stays hidden until you press `/` or click the search button; Esc closes
-it, and Esc again returns to Today. The left side is generative and the right side is constant: an answer takes over the left side of the stage with its own widgets (a progress ring when the notes give real numbers, a timed plan, and a checklist you can tick in that view), and **← Today** goes back. New
+it, and Esc again returns to Today. The left side is generative and the right side is constant: an answer takes over the left side of the stage with its own widgets (a progress ring when the notes give real numbers, a timed plan, and a checklist you can tick in that view), and **← Today** goes back. Clicking a panel Claude generated opens it as a clean page like the built-in ones (a hand-written
+tile still opens its note). New
 browsers default to the **Alpine** theme family; an existing theme pick is kept.
 
 With [voice-controls](https://github.com/7shep/voice-controls) running, the open page also takes spoken commands:
@@ -453,14 +454,11 @@ picks up to eight panels, reusing existing ones or composing new ones. Each comp
 and reused by later questions; when a question reuses a saved panel, it is refreshed from today's notes. Saved panels
 show only in Ask views (never Today, All panels or the phone), and the newest 40 are kept. **Pin to board** moves a saved
 panel to `tiles/pin-*.md`, which shows on the board and is never pruned. Settings → Saved panels lists the saved panels,
-with Pin to board and Delete. **Arrange** sends your
-current tiles and notes to Claude (Sonnet), which re-scores them for today (with a short reason on each) and may
-compose up to two new tiles that combine things across sections, such as an exam-week tile. Arrange runs headless
-`claude -p` with no tools. Ask and voice questions can read any note in the notes folder (read-only: Read, Grep and Glob,
+with Pin to board and Delete. Ask and voice questions can read any note in the notes folder (read-only: Read, Grep and Glob,
 confined to that folder, with no edits, commands or network). All of these count toward your Claude plan.
 
 Generated tiles are ordinary `tiles/*.md` files, so they show on the phone too (in tiles layout), along with today's
-scores from `claude/board.json`. Each Arrange replaces the previous generated tiles, and the newest three phone ask
+scores from `claude/board.json` when one exists. The newest three phone ask
 tiles are kept; delete a tile's `generated:` line to keep it. Your saved tile order and hidden tiles always win over
 Claude's scores. Model output is written only as plain-text tile fields: never as HTML, never a `refresh:` command,
 and never outside `tiles/`. See [FORMATS.md](FORMATS.md) for the tile format.

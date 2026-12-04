@@ -498,7 +498,6 @@ a.it-row:hover { background: var(--tile-2); }
     <button class="ib mic" id="micBtn" hidden aria-pressed="false" title="Voice controls" aria-label="Voice controls"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/><path class="mic-off" d="M4 4l16 16"/></svg></button>
     <button class="ib" id="statsChip" title="Usage stats" aria-label="Usage stats"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
     <button class="ib" id="viewToggle"></button>
-    <button class="chip agents-chip" id="arrangeBtn" title="Ask Claude to re-score today's tiles">Arrange</button>
     <button class="ib" id="settingsBtn" title="Settings" aria-label="Settings"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button>
   </div>
 </div>
@@ -994,7 +993,7 @@ let asking = false;
 $("askForm").addEventListener("submit", async e => {
   e.preventDefault();
   const input = $("askQ"), btn = $("askBtn"), bar = $("askForm"), q = input.value.trim(); if (!q || !S || asking) return;
-  asking = true; input.readOnly = btn.disabled = true; btn.textContent = "Thinking…"; bar.setAttribute("aria-busy", "true"); drawVoicePill();
+  asking = true; input.readOnly = btn.disabled = true; btn.textContent = "Thinking…"; bar.setAttribute("aria-busy", "true");
   ["askOpen", "micBtn"].forEach(id => $(id).classList.add("busy")); $("askOpen").title = "Thinking about: " + q;
   const items = [...BT.items(S, boardOpts()).slice(0, 40).map(i => ({ key: i.key, title: i.title, score: i.score, summary: String(i.summary || "").slice(0, 140), why: String(i.why || "").slice(0, 140) })),
     ...savedPanels().slice(0, 40).map(t => ({ key: "t:" + t.slug, title: t.title, score: 0, summary: String(t.summary || "").slice(0, 140), why: "saved panel", saved: true }))];
@@ -1005,7 +1004,7 @@ $("askForm").addEventListener("submit", async e => {
     load("act");  // picks up the panels this ask saved (S.tiles, Settings)
   } catch (err) { toast(err.message, false, 6000); }
   finally {
-    asking = false; input.readOnly = btn.disabled = false; btn.textContent = "Ask"; bar.removeAttribute("aria-busy"); drawVoicePill();
+    asking = false; input.readOnly = btn.disabled = false; btn.textContent = "Ask"; bar.removeAttribute("aria-busy");
     ["askOpen", "micBtn"].forEach(id => $(id).classList.remove("busy")); $("askOpen").title = "Ask your notes (/)";
   }
 });
@@ -1022,7 +1021,7 @@ async function pinPanels(btn) {
 let voiceBusy = false, voiceQueue = [], voiceSeen = new Set(), voiceFirst = true;
 // The mic button starts and stops voice-controls. On by default: each page load turns it on unless you switched it off.
 let micOn = false, micHold = 0, micTried = false;
-function micShow(on) { micOn = on; $("micBtn").setAttribute("aria-pressed", on); $("micBtn").title = on ? "Voice controls on (click to stop listening)" : "Voice controls off (click to listen)"; drawVoicePill(); }
+function micShow(on) { micOn = on; $("micBtn").setAttribute("aria-pressed", on); $("micBtn").title = on ? "Voice controls on (click to stop listening)" : "Voice controls off (click to listen)"; }
 function micSync(v) {
   $("micBtn").hidden = !v.listener; if (!v.listener) return;
   if (!micTried && !v.listening && localStorage.getItem("brain.voiceOff") !== "1") { micTried = true; micSet(true); return; }
@@ -1090,22 +1089,11 @@ function renderBoard(how) {
 const stage = $("stage");
 let stageDay = 0, stageTab = "actions", stageFilter = "all", stageMore = false, stageHtml = "";
 const RING_C = 2 * Math.PI * 24;
+// "View all (n)": opens the full section page when a tab holds more than it lists
+const viewAll = (k, n) => `<button class="st-pill sm st-more" type="button" data-act="open" data-k="${k}">View all (${n})</button>`;
 // a progress dial: the orbit's rings, and the bigger one an Ask view generates
 const dial = (pct, colorVar, big) => { pct = Math.max(0, Math.min(100, Number(pct) || 0));
   return `<span class="st-dial${big ? " big" : ""}"><svg class="st-svg" viewBox="0 0 56 56" aria-hidden="true"><circle class="st-track" cx="28" cy="28" r="24"/><circle class="st-arc" cx="28" cy="28" r="24" style="stroke:var(${esc(colorVar)});stroke-dasharray:${RING_C.toFixed(2)};stroke-dashoffset:${(RING_C * (1 - pct / 100)).toFixed(2)}"/></svg><span class="st-pct">${pct}%</span></span>`; };
-// the voice pill's words follow the state; drawVoicePill repaints only the pill, renderStage writes the same words
-function voiceState() {
-  if (asking) return { label: "Thinking…", right: "THINKING", on: true };
-  if (view.mode === "ask") return { label: view.q ? `“${view.q}”` : view.title, right: "MORPHED", on: false };
-  if (micOn) return { label: 'Listening · say "show me…" or press /', right: "VOICE READY", on: false };
-  return { label: "Press / to ask your notes", right: "PRESS /", on: false };
-}
-function drawVoicePill() {
-  const el = document.querySelector("#stage .st-voice"); if (!el) return;
-  const v = voiceState();
-  el.querySelector(".st-vtxt").textContent = v.label; el.querySelector(".st-vr").textContent = v.right;
-  el.querySelector(".st-vbars").classList.toggle("on", v.on);
-}
 function panelHtml(it) {
   const rows = (it.rows || []).slice(0, 6).map(r => { const [a, b] = Array.isArray(r) ? r : [r];
     return `<div class="st-prow"><span>${esc(a)}</span><span class="st-muted">${esc(b ?? "")}</span></div>`; }).join("");
@@ -1117,8 +1105,6 @@ function renderStage(how) {
   if (!S) return;
   const today = BrainDaily.day(), opts = { today }, ask = view.mode === "ask";
   const days = BrainStage.timelineDays(S, opts), day = days[stageDay] || days[0];
-  const v = voiceState();
-  const voice = `<button class="st-voice" type="button" data-act="voice"><span class="st-vbars${v.on ? " on" : ""}" aria-hidden="true"><i class="st-vbar"></i><i class="st-vbar"></i><i class="st-vbar"></i><i class="st-vbar"></i><i class="st-vbar"></i></span><span class="st-vtxt">${esc(v.label)}</span><span class="st-vr">${esc(v.right)}</span></button>`;
 
   let left;
   if (ask) {
@@ -1179,7 +1165,7 @@ function renderStage(how) {
     const filters = [["all", "All"], ["due", "Due"], ["people", "People"], ["agent", "Agent"]]
       .map(([k, l]) => `<button class="st-pill sm${stageFilter === k ? " on" : ""}" type="button" data-act="filter" data-f="${k}" aria-pressed="${stageFilter === k}">${l}</button>`).join("");
     const shown = items.filter(i => stageFilter === "all" || i.kind === stageFilter), CAP = 8;
-    const more = shown.length > CAP ? `<button class="st-pill sm st-more" type="button" data-act="more">${stageMore ? "Show less" : `Show ${shown.length - CAP} more`}</button>` : "";
+    const more = shown.length > CAP ? `<button class="st-pill sm st-more" type="button" data-act="more">${stageMore ? "Show less" : `View all (${shown.length})`}</button>` : "";
     const list = (stageMore ? shown : shown.slice(0, CAP)).map(i => {
       const lead = i.dailyId != null
         ? `<input class="st-check" type="checkbox" data-check="${esc(i.dailyId)}" ${i.done ? "checked" : ""} aria-label="Done: ${esc(i.text)}">`
@@ -1192,13 +1178,14 @@ function renderStage(how) {
     body = `<div class="st-filters"><button class="st-pill sm" type="button" data-act="open" data-k="agents">+ New</button></div>` + (newest.map(a => {
       const status = String(a.status || ""), at = String(a.finished || a.queued || "").slice(11, 16);
       return `<button class="st-row st-agent" type="button" data-act="open" data-k="agents"><span class="st-dot s-${esc(status)}" aria-hidden="true"></span><span class="st-atxt">${esc(a.text || a.file || "")}</span><span class="st-meta">${esc(status)}${at ? " · " + esc(at) : ""}</span></button>`;
-    }).join("") || '<p class="st-muted">No agents yet.</p>');
+    }).join("") || '<p class="st-muted">No agents yet.</p>') + (agents.length > 6 ? viewAll("agents", agents.length) : "");
   } else {
     body = projects.slice(0, 6).map(p => `<button class="st-row st-proj" type="button" data-act="doc" data-path="${esc(p.path || "")}"><span class="st-ptitle">${esc(p.title || "")}</span><span class="st-muted st-one">${esc((p.meta && p.meta.summary) || p.tldr || "")}</span></button>`).join("")
       || '<p class="st-muted">No projects.</p>';
+    if (projects.length > 6) body += viewAll("projects", projects.length);
   }
 
-  const html = `<div class="st-col st-left">${left}${voice}</div>
+  const html = `<div class="st-col st-left">${left}</div>
     <aside class="st-col st-right"><section class="st-glass st-orbit">
       <div class="st-rings${rings.length === 4 ? " four" : ""}">${ringHtml}</div>${tabs}<div class="st-body">${body}</div>
     </section></aside>`;
@@ -1226,7 +1213,6 @@ stage.addEventListener("click", e => {
   else if (a === "filter") { stageFilter = el.dataset.f; renderStage("filter"); stage.querySelector(`[data-act="filter"][data-f="${stageFilter}"]`)?.focus(); }
   else if (a === "home") setView({ mode: "today" }, true);
   else if (a === "pin") pinPanels(el);
-  else if (a === "voice") askOpen(true);
   else if (a === "lock") lockFocus(el);
 });
 stage.addEventListener("change", async e => {  // a daily task ticked in the Actions list
@@ -1248,23 +1234,20 @@ function setLayout(v) {
   layout = v; setPref("layout", v); document.body.classList.toggle("scroll", v === "scroll");
   boardW = 0; renderBoard("load");
 }
-// Arrange: Claude re-scores today's tiles; the board reloads with its order. Items match what renderBoard scores.
-$("arrangeBtn").onclick = async () => {
-  const btn = $("arrangeBtn"); if (!S || btn.disabled) return;
-  btn.disabled = true; btn.textContent = "Arranging…"; btn.setAttribute("aria-busy", "true");
-  const items = BT.items(S, { today: BrainDaily.day(), graphSummary: S.graph && { nodes: S.graph.nodes, links: S.graph.links, legend: S.graph.clusters } }).slice(0, 40)
-    .map(i => ({ key: i.key, title: i.title, score: i.score, summary: String(i.summary || "").slice(0, 140), why: String(i.why || "").slice(0, 140) }));
-  try { await api("/api/board", { items }); await load("act"); }
-  catch (err) { toast(err.message); }
-  finally { btn.disabled = false; btn.textContent = "Arrange"; btn.removeAttribute("aria-busy"); }
-};
 
 // Opening a tile: the real section moves out of #grid into the page, which grows from the tile's box; Done/Esc/outside puts it back.
 const SECTIONS = { study: "#studyTile", daily: "#dailyTile", cover: "#cover", next: ".tile.next", nudges: ".tile.nudges", projects: ".tile.projects", intern: ".tile.intern", agents: "#agentsTile",
   routines: "#routinesTile", clubkit: "#clubkitTile", ideas: ".tile.ideas", inbox: ".tile.ideas", habits: ".tile.habits", streak: ".tile.timeline", people: "#peopleTile", knows: "#knowsTile" };
 function openTile(k, from) {
   if (k === "map") return $("mapTile").hidden ? toast("No map yet. Run graphify to build one.") : $("mapFull").click();
-  if (k.startsWith("t:") || k === "decisions") { const t = tileList.find(i => i.key === k) || allItems().find(i => i.key === k); return t && openDoc(t.path); }  // a custom tile's page is its note
+  if (k.startsWith("t:") || k === "decisions") {
+    const t = tileList.find(i => i.key === k) || allItems().find(i => i.key === k); if (!t) return;
+    // a panel Claude generated opens as a clean page like the built-in ones; a hand-written tile's page is its note
+    if (!(S.tiles || []).some(x => "t:" + x.slug === k && x.generated)) return openDoc(t.path);
+    const node = document.createElement("ul"); node.className = "gen-rows";
+    node.innerHTML = (t.rows || []).map(r => `<li><span>${esc(r[0])}</span><span class="gen-d">${esc(r[1] ?? "")}</span></li>`).join("") || '<li class="gen-d">Nothing here yet.</li>';
+    openPage(from, t.title, t.why, node, k); $("pageStrip").innerHTML = BT.strip(t); return;
+  }
   if (!SECTIONS[k]) return;
   const sec = document.querySelector(SECTIONS[k]), it = tileList.find(i => i.key === k) || allItems().find(i => i.key === k);
   if (sec) openPage(from, it ? it.title : k, it ? it.why : "", sec, k);

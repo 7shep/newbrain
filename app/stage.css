@@ -6,7 +6,7 @@
 @keyframes st-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 /* glass surfaces: the same recipe as the board's tiles */
-.st-card, .st-glass, .st-voice { background-color: var(--tile); background-image: var(--glass-sheen, none); border: 1px solid var(--line); -webkit-backdrop-filter: var(--glass, none); backdrop-filter: var(--glass, none); box-shadow: var(--tile-shadow); }
+.st-card, .st-glass { background-color: var(--tile); background-image: var(--glass-sheen, none); border: 1px solid var(--line); -webkit-backdrop-filter: var(--glass, none); backdrop-filter: var(--glass, none); box-shadow: var(--tile-shadow); }
 .st-card, .st-glass { border-radius: 24px; padding: 18px 20px; box-sizing: border-box; min-width: 0; }
 .st-muted { color: var(--muted); }
 
@@ -51,19 +51,6 @@
 .st-n { font-style: normal; font-family: var(--mono); font-size: 10px; min-width: 16px; height: 16px; display: inline-grid; place-items: center; border-radius: 999px; padding: 0 4px; box-sizing: border-box; background: var(--tile-3, var(--tile)); color: var(--ink); }
 .st-n.assess { background: var(--extra); color: var(--accent-ink); }
 .st-read { margin: 0; font-size: 12px; color: var(--dim); min-height: 1.2em; }
-
-/* voice pill */
-.st-voice { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 18px; border-radius: 999px; font: inherit; font-size: 13px; color: var(--ink); text-align: left; cursor: pointer; }
-.st-vbars { display: inline-flex; align-items: center; gap: 3px; height: 18px; flex: none; }
-.st-vbar { display: block; width: 3px; height: 100%; border-radius: 2px; background: var(--accent); transform: scaleY(.32); }
-.st-vbars.on .st-vbar { animation: st-vbar .9s ease-in-out infinite alternate; }
-.st-vbars.on .st-vbar:nth-child(2) { animation-delay: -.2s; }
-.st-vbars.on .st-vbar:nth-child(3) { animation-delay: -.4s; }
-.st-vbars.on .st-vbar:nth-child(4) { animation-delay: -.1s; }
-.st-vbars.on .st-vbar:nth-child(5) { animation-delay: -.6s; }
-@keyframes st-vbar { from { transform: scaleY(.32); } to { transform: scaleY(1); } }
-.st-vtxt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
-.st-vr { font-size: 11px; letter-spacing: .08em; color: var(--dim); flex: none; }
 
 /* ask */
 .st-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -119,9 +106,7 @@ button.st-row { cursor: pointer; }
 .st-proj { display: grid; gap: 2px; }
 .st-one { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 
-/* left column: generated content on top, the voice pill pinned to the bottom; the orbit fills its column */
-.st-left { display: flex; flex-direction: column; }
-.st-left > .st-voice { margin-top: auto; }
+/* the orbit fills its column */
 .st-right > .st-orbit { height: 100%; align-content: start; }
 
 /* the orbit's quiet controls: an uppercase label, text-only filters, rows that only tint on hover */
@@ -146,6 +131,12 @@ button.st-row { cursor: pointer; }
 .st-cpill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--tile-3, var(--tile-2)); font-size: 13px; cursor: pointer; }
 .st-cpill.done span { text-decoration: line-through; color: var(--dim); }
 
+/* a generated panel opened as a page (openTile): rows like the daily list */
+.gen-rows { list-style: none; margin: 0; padding: 0; }
+.gen-rows li { display: flex; justify-content: space-between; gap: 16px; min-height: 44px; align-items: center; border-bottom: 1px solid var(--line); font-size: 15px; color: var(--ink); }
+.gen-rows li > span:first-child { overflow-wrap: anywhere; }
+.gen-d { color: var(--muted); font-size: 13px; text-align: right; }
+
 /* nowrap rows must ellipsize, not widen their column */
 :is(.st-col, .st-timeline, .st-events, .st-orbit, .st-body, .st-panel) { grid-template-columns: minmax(0, 1fr); }
 
@@ -155,3 +146,4 @@ button.st-row { cursor: pointer; }
   .stage, .stage * { animation: none !important; transition: none !important; }
   .st-row:hover, .st-ev:hover, .st-ring:hover, .st-act:hover .st-atxt { transform: none !important; }
 }
+.st-more { justify-self: center; margin-top: 4px; }
