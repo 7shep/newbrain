@@ -1019,20 +1019,18 @@ async function pinPanels(btn) {
 }
 // Requests from voice-controls ("show me ...", "pin that", "go back", "all panels"), dropped in a file that GET /api/voice reads once.
 let voiceBusy = false, voiceQueue = [], voiceSeen = new Set(), voiceFirst = true;
-// The mic button starts and stops voice-controls. On by default: each page load turns it on unless you switched it off.
-let micOn = false, micHold = 0, micTried = false;
+// The mic button starts and stops voice-controls. Off until clicked: an always-on listener costs ~2 CPU cores (hurts games).
+let micOn = false, micHold = 0;
 function micShow(on) { micOn = on; $("micBtn").setAttribute("aria-pressed", on); $("micBtn").title = on ? "Voice controls on (click to stop listening)" : "Voice controls off (click to listen)"; }
 function micSync(v) {
   $("micBtn").hidden = !v.listener; if (!v.listener) return;
-  if (!micTried && !v.listening && localStorage.getItem("brain.voiceOff") !== "1") { micTried = true; micSet(true); return; }
-  micTried = true;
   if (Date.now() > micHold) micShow(!!v.listening);  // a starting listener takes a few seconds to show up
 }
 async function micSet(on) {
   micShow(on); micHold = Date.now() + 15000;
   try { await api("/api/voice/listener", { on }); } catch (err) { micHold = 0; toast(err.message); }
 }
-$("micBtn").onclick = () => { const on = !micOn; localStorage.setItem("brain.voiceOff", on ? "0" : "1"); micSet(on); };
+$("micBtn").onclick = () => micSet(!micOn);
 async function pollVoice() {
   if (voiceBusy || !S) return; voiceBusy = true;  // wait for the first state load, or the ask would be a no-op
   try {

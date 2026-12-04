@@ -446,8 +446,7 @@ polls `GET /api/voice`, which returns the last minute of requests to every open 
 voice-controls' config, every request goes to the page ("agent …" still starts an agent, whose result pops up as a notice), and `"speak": false` keeps it silent.
 
 When voice-controls is set up in `voice-controls/` next to `app/` (or at `BRAIN_VOICE_CONTROLS`), a **mic button** in
-the top bar starts and stops its listener. It turns the listener on when the page opens, unless you last switched it
-off in that browser.
+the top bar starts and stops its listener. The listener stays off until you click it; opening the page never starts it.
 
 **Ask your notes** rebuilds the page around your question: Claude (Haiku, a few seconds, longer when it looks things up) writes a short answer and
 picks up to eight panels, reusing existing ones or composing new ones. Each composed panel is saved as `tiles/view-*.md`
