@@ -110,7 +110,9 @@ button.st-row { cursor: pointer; }
 .st-one { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 
 /* the orbit fills its column */
-.st-right > .st-orbit { height: 100%; align-content: start; }
+/* the orbit keeps its own height and stays in view (under the sticky top bar) while a long generated view scrolls */
+.st-right { align-self: start; position: sticky; top: 76px; }
+.st-right > .st-orbit { align-content: start; max-height: calc(100vh - 96px); overflow-y: auto; }
 
 /* the orbit's quiet controls: an uppercase label, text-only filters, rows that only tint on hover */
 .st-filters { align-items: center; }
@@ -143,7 +145,7 @@ button.st-row { cursor: pointer; }
 /* nowrap rows must ellipsize, not widen their column */
 :is(.st-col, .st-timeline, .st-events, .st-orbit, .st-body, .st-panel) { grid-template-columns: minmax(0, 1fr); }
 
-@media (max-width: 900px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .stage { grid-template-columns: minmax(0, 1fr); } .st-right { position: static; } .st-right > .st-orbit { max-height: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .stage, .stage * { animation: none !important; transition: none !important; }
