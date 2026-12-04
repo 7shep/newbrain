@@ -6,12 +6,15 @@
 @keyframes st-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 /* glass surfaces: the same recipe as the board's tiles */
-.st-card, .st-glass { background-color: var(--tile); background-image: var(--glass-sheen, none); border: 1px solid var(--line); -webkit-backdrop-filter: var(--glass, none); backdrop-filter: var(--glass, none); box-shadow: var(--tile-shadow); }
+/* solid frosted panels: no sheen (it faded each card out to the right) and an edge that shows on light rooms too */
+.st-card, .st-glass { background-color: var(--panel, var(--tile)); border: 1px solid color-mix(in srgb, var(--ink) 10%, var(--line)); -webkit-backdrop-filter: var(--glass, none); backdrop-filter: var(--glass, none); box-shadow: var(--tile-shadow); }
 .st-card, .st-glass { border-radius: 24px; padding: 18px 20px; box-sizing: border-box; min-width: 0; }
 .st-muted { color: var(--muted); }
 
 /* header and pills */
-.st-head { display: flex; align-items: flex-start; gap: 12px; padding: 4px 4px 0; }
+.st-head { display: flex; align-items: flex-start; gap: 12px; }
+.st-left { display: flex; flex-direction: column; }
+.st-left > .st-timeline { flex: 1; align-content: start; }
 .st-htxt { flex: 1; min-width: 0; display: grid; gap: 8px; justify-items: start; }
 .st-head h2 { margin: 0; font-family: var(--display); font-size: 20px; line-height: 1.35; font-weight: 600; letter-spacing: -.01em; }
 .st-chip { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; }
