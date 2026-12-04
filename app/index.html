@@ -1001,7 +1001,7 @@ $("askForm").addEventListener("submit", async e => {
   try {
     const r = await api("/api/view", { q, items });
     input.value = ""; askOpen(false);
-    setView({ mode: "ask", title: String(r.title || q).slice(0, 120), answer: String(r.answer || "").slice(0, 2000), panels: cleanPanels(r.panels) }, true);
+    setView({ mode: "ask", q, title: String(r.title || q).slice(0, 120), answer: String(r.answer || "").slice(0, 2000), panels: cleanPanels(r.panels), widget: r.widget && typeof r.widget === "object" ? r.widget : null }, true);
     load("act");  // picks up the panels this ask saved (S.tiles, Settings)
   } catch (err) { toast(err.message, false, 6000); }
   finally {
@@ -1090,10 +1090,13 @@ function renderBoard(how) {
 const stage = $("stage");
 let stageDay = 0, stageTab = "actions", stageFilter = "all", stageMore = false, stageHtml = "";
 const RING_C = 2 * Math.PI * 24;
+// a progress dial: the orbit's rings, and the bigger one an Ask view generates
+const dial = (pct, colorVar, big) => { pct = Math.max(0, Math.min(100, Number(pct) || 0));
+  return `<span class="st-dial${big ? " big" : ""}"><svg class="st-svg" viewBox="0 0 56 56" aria-hidden="true"><circle class="st-track" cx="28" cy="28" r="24"/><circle class="st-arc" cx="28" cy="28" r="24" style="stroke:var(${esc(colorVar)});stroke-dasharray:${RING_C.toFixed(2)};stroke-dashoffset:${(RING_C * (1 - pct / 100)).toFixed(2)}"/></svg><span class="st-pct">${pct}%</span></span>`; };
 // the voice pill's words follow the state; drawVoicePill repaints only the pill, renderStage writes the same words
 function voiceState() {
   if (asking) return { label: "Thinking…", right: "THINKING", on: true };
-  if (view.mode === "ask") return { label: view.title, right: "ASK VIEW", on: false };
+  if (view.mode === "ask") return { label: view.q ? `“${view.q}”` : view.title, right: "MORPHED", on: false };
   if (micOn) return { label: 'Listening · say "show me…" or press /', right: "VOICE READY", on: false };
   return { label: "Press / to ask your notes", right: "PRESS /", on: false };
 }
@@ -1120,8 +1123,14 @@ function renderStage(how) {
   let left;
   if (ask) {
     const pin = view.panels.some(p => /^t:view-/.test(p.key || "") && !p.pinned);
-    left = `<div class="st-top"><button class="st-pill" type="button" data-act="home">← Today</button><span class="st-chip">Ask</span>${pin ? '<button class="st-pill" type="button" data-act="pin">Pin to board</button>' : ""}</div>
-      <section class="st-card st-answer"><h2>${esc(view.title)}</h2><p>${esc(view.answer)}</p></section>
+    // Claude's generated view: answer + optional ring, a timed plan and a checklist (ticks live in this view only)
+    const w = view.widget || {}, rg = w.ring, assess = BrainStage.isAssessmentText(`${view.title} ${rg ? rg.label : ""}`);
+    const ringBox = rg ? `<div class="st-wring">${dial(rg.pct, assess ? "--extra" : "--accent", true)}<div><b>${esc(rg.label)}</b><small>${esc(rg.detail)}</small></div></div>` : "";
+    const blocks = (w.blocks || []).map(b => `<div class="st-ev st-block"><span class="st-evt"><b>${esc(b.title)}</b>${b.meta ? `<small>${esc(b.meta)}</small>` : ""}</span><span class="st-time">${esc(b.time)}</span></div>`).join("");
+    const checks = (w.checklist || []).map((c, i) => `<label class="st-cpill${c.done ? " done" : ""}"><input class="st-check" type="checkbox" data-wcheck="${i}" ${c.done ? "checked" : ""}><span>${esc(c.label)}</span></label>`).join("");
+    left = `<div class="st-top"><button class="st-pill" type="button" data-act="home">← Today</button><span class="st-chip st-chip-ask">Voice Ask View</span>${pin ? '<button class="st-pill st-right-pill" type="button" data-act="pin">Pin widget</button>' : ""}</div>
+      <section class="st-card st-answer"><div class="st-ahead"><div><h2>${esc(view.title)}</h2><p>${esc(view.answer)}</p></div>${ringBox}</div>
+        ${blocks ? `<div class="st-events">${blocks}</div>` : ""}${checks ? `<div class="st-checks">${checks}</div>` : ""}</section>
       ${viewItems().filter(i => i.key !== "answer").map(panelHtml).join("")}`;
   } else {
     const open = ((S.daily && S.daily.date === today && S.daily.tasks) || []).filter(t => t && !t.done).length, nEv = days[0].events.length;
@@ -1147,7 +1156,7 @@ function renderStage(how) {
         <span class="st-time">${time}</span></button>`;
     }).join("");
     const gap = day.gap ? `<div class="st-gap"><span>+ ${esc(day.gap.label)} (${esc(day.gap.start)}–${esc(day.gap.end)})</span>${stageDay === 0 && !((S.daily && S.daily.date === today && S.daily.tasks) || []).some(t => t && t.text === `Focus block ${day.gap.start}–${day.gap.end}`) ? `<button class="st-pill sm" type="button" data-act="lock" data-start="${esc(day.gap.start)}" data-end="${esc(day.gap.end)}">Lock focus block</button>` : ""}</div>` : "";
-    left = `<header class="st-head"><span class="st-chip">Today</span><h2>${esc(headline)}</h2>${focus}</header>
+    left = `<header class="st-head"><div class="st-htxt"><span class="st-chip">Today's stage</span><h2>${esc(headline)}</h2></div>${focus}</header>
       <section class="st-card st-timeline"><div class="st-tl-top"><div class="st-days">${dayTabs}</div><span class="st-muted st-tag">${esc(day.tag)} · ${day.events.length} block${day.events.length === 1 ? "" : "s"}</span></div>
         <div class="st-events">${rows || empty}${gap}</div>
         <p class="st-read" aria-live="polite">Hover a block to inspect · click a day to switch</p></section>`;
@@ -1157,7 +1166,7 @@ function renderStage(how) {
   const rings = BrainStage.orbitRings(S, opts);
   const ringHtml = rings.map(r => `<button class="st-ring" type="button" data-act="open" data-k="${esc(r.section)}" title="${esc(`${r.label}: ${r.pct}% · ${r.detail}`)}">
       ${r.badge ? `<span class="st-badge">${esc(r.badge)}</span>` : ""}
-      <span class="st-dial"><svg class="st-svg" viewBox="0 0 56 56" aria-hidden="true"><circle class="st-track" cx="28" cy="28" r="24"/><circle class="st-arc" cx="28" cy="28" r="24" style="stroke:var(${esc(r.colorVar)});stroke-dasharray:${RING_C.toFixed(2)};stroke-dashoffset:${(RING_C * (1 - r.pct / 100)).toFixed(2)}"/></svg><span class="st-pct">${r.pct}%</span></span>
+      ${dial(r.pct, r.colorVar)}
       <span class="st-lbl">${esc(r.label)}</span><span class="st-sub">${esc(r.sub)}</span><span class="st-det">${esc(r.detail)}</span></button>`).join("");
   const items = BrainStage.actionItems(S, opts), openN = items.filter(i => !i.done).length;
   const agents = Array.isArray(S.agents) ? S.agents.filter(Boolean) : null;
@@ -1177,7 +1186,7 @@ function renderStage(how) {
         : '<span class="st-dotsm" aria-hidden="true"></span>';
       return `<div class="st-row st-act${i.done ? " done" : ""}">${lead}<button class="st-atxt" type="button" data-act="item" data-k="${esc(i.openKey || "")}" data-path="${esc(i.openPath || "")}">${esc(i.text)}</button><span class="st-meta${i.isAssessment ? " assess" : ""}">${esc(i.meta)}</span></div>`;
     }).join("");
-    body = `<div class="st-filters">${filters}</div>${list || '<p class="st-muted">Nothing waiting.</p>'}${more}`;
+    body = `<div class="st-filters"><span class="st-label">Live actions</span>${filters}</div>${list || '<p class="st-muted">Nothing waiting.</p>'}${more}`;
   } else if (stageTab === "agents") {
     const newest = agents.slice().sort((a, b) => String(b.finished || b.queued || "").localeCompare(String(a.finished || a.queued || ""))).slice(0, 6);
     body = `<div class="st-filters"><button class="st-pill sm" type="button" data-act="open" data-k="agents">+ New</button></div>` + (newest.map(a => {
@@ -1221,7 +1230,9 @@ stage.addEventListener("click", e => {
   else if (a === "lock") lockFocus(el);
 });
 stage.addEventListener("change", async e => {  // a daily task ticked in the Actions list
-  const cb = e.target; if (!cb.matches("input[data-check]")) return;
+  const cb = e.target;
+  if (cb.matches("input[data-wcheck]")) { const c = view.widget?.checklist?.[+cb.dataset.wcheck]; if (c) { c.done = cb.checked; renderStage("act"); } return; }
+  if (!cb.matches("input[data-check]")) return;
   const body = { action: "set", id: cb.dataset.check, done: cb.checked, date: BrainDaily.day() };
   cb.disabled = true;
   try { await api("/api/daily", body); S.daily = BrainDaily.apply(S.daily, body); renderDaily(); renderStage("act"); await load("act"); }

@@ -114,6 +114,22 @@ class ViewTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(self.tmp, EXAMS_FILE)))
         self.commit.assert_called_once()
 
+    # a2. the generative widget comes back cleaned: pct clamped, one-line strings, bad entries dropped; none -> null
+    def test_a2_view_widget_is_cleaned(self):
+        widget = {"ring": {"label": "Readiness", "pct": 140, "detail": "4 of 6\ntopics"},
+                  "blocks": [{"time": "20:00", "title": "Finish Q4", "meta": "35m"}, {"time": "x", "title": "", "meta": ""}, "junk"],
+                  "checklist": [{"label": "Review notes", "done": True}, {"label": "Drill", "done": "yes"}, {"label": " ", "done": False}]}
+        with patch.object(server, "claude_json", return_value={"title": "T", "answer": "A.", "panels": [], "widget": widget}):
+            status, data = self.post("/api/view", {"q": "x", "items": ITEMS})
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["widget"], {"ring": {"label": "Readiness", "pct": 100, "detail": "4 of 6 topics"},
+                                          "blocks": [{"time": "20:00", "title": "Finish Q4", "meta": "35m"}],
+                                          "checklist": [{"label": "Review notes", "done": True}, {"label": "Drill", "done": False}]})
+        bad = {"ring": {"label": "R", "pct": True, "detail": ""}, "blocks": [], "checklist": []}
+        with patch.object(server, "claude_json", return_value={"title": "T", "answer": "A.", "panels": [], "widget": bad}):
+            self.assertIsNone(self.post("/api/view", {"q": "x", "items": ITEMS})[1]["widget"])
+        self.assertIsNone(self.ask(ITEMS, [])[1]["widget"])  # an older reply shape with no widget at all
+
     # b. a composed panel is saved as a view tile; the same title overwrites it (one file), and it is listed as saved
     def test_b_composed_panel_is_saved_and_overwritten_by_title(self):
         self.assertEqual(self.ask(ITEMS, [{"key": None, "tile": EXAMS}])[0], 200)

@@ -401,7 +401,7 @@ a daily task for it), a focus button that shows the active study session, and a 
 rings for Daily tasks, Study focus and Routines, plus a fourth "Test / Assign" ring only when an exam, quiz, assignment or
 lab is due today, and **Actions / Agents / Projects** tabs. The grid button in the top bar shows **all panels** (and
 becomes a home button back to Today). The ask bar stays hidden until you press `/` or click the search button; Esc closes
-it, and Esc again returns to Today. An answer takes over the left side of the stage, and **← Today** goes back. New
+it, and Esc again returns to Today. The left side is generative and the right side is constant: an answer takes over the left side of the stage with its own widgets (a progress ring when the notes give real numbers, a timed plan, and a checklist you can tick in that view), and **← Today** goes back. New
 browsers default to the **Alpine** theme family; an existing theme pick is kept.
 
 With [voice-controls](https://github.com/7shep/voice-controls) running, the open page also takes spoken commands:
