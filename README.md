@@ -453,7 +453,7 @@ off in that browser.
 picks up to eight panels, reusing existing ones or composing new ones. Each composed panel is saved as `tiles/view-*.md`
 and reused by later questions; when a question reuses a saved panel, it is refreshed from today's notes. Saved panels
 show only in Ask views (never Today, All panels or the phone), and the newest 40 are kept. **Pin to board** moves a saved
-panel to `tiles/pin-*.md`, which shows on the board and is never pruned. Settings → Saved panels lists the saved panels,
+panel to `tiles/pin-*.md`, which shows on Today under the timeline (and in All panels) and is never pruned. Settings → Saved panels lists the saved panels,
 with Pin to board and Delete. Ask and voice questions can read any note in the notes folder (read-only: Read, Grep and Glob,
 confined to that folder, with no edits, commands or network). All of these count toward your Claude plan.
 
