@@ -240,6 +240,23 @@ class ViewTest(unittest.TestCase):
         self.assertEqual(self.post("/api/pin", {"path": "tiles/view-hand.md"}, token=False)[0], 403)
         self.assertTrue(os.path.exists(os.path.join(self.tmp, "tiles", "view-hand.md")))
 
+    # h2. unpin moves a generated pin- tile back to a saved panel; nothing else can be named
+    def test_h2_unpin_returns_a_pin_to_saved_panels(self):
+        self.ask(ITEMS, [{"key": None, "tile": WEEK}])
+        self.assertEqual(self.post("/api/pin", {"path": "tiles/view-week.md"}), (200, {"path": "tiles/pin-week.md"}))
+        self.assertEqual(self.post("/api/unpin", {"path": "tiles/pin-week.md"}), (200, {"path": "tiles/view-week.md"}))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "tiles", "pin-week.md")))
+        meta, _ = meta_of(os.path.join(self.tmp, "tiles", "view-week.md"))
+        self.assertEqual((meta["source"], meta["title"]), ("view", "Week"))
+        self.post("/api/pin", {"path": "tiles/view-week.md"})
+        self.ask(ITEMS, [{"key": None, "tile": WEEK}])  # a new saved panel takes view-week.md, so the unpinned one moves aside
+        self.assertEqual(self.post("/api/unpin", {"path": "tiles/pin-week.md"}), (200, {"path": "tiles/view-week-2.md"}))
+        self.put("tiles/pin-hand.md", "---\ntitle: Hand\n---\n")
+        for path in ["tiles/pin-hand.md", "tiles/view-week.md", "tiles/pin-week.md/../../me.md", "me.md", None]:
+            self.assertEqual(self.post("/api/unpin", {"path": path})[0], 400, path)
+        self.assertEqual(self.post("/api/unpin", {"path": "tiles/pin-hand.md"}, token=False)[0], 403)
+        self.assertTrue(os.path.exists(os.path.join(self.tmp, "tiles", "pin-hand.md")))
+
     # i. delete removes only a generated view- tile
     def test_i_delete_removes_only_a_saved_panel(self):
         self.ask(ITEMS, [{"key": None, "tile": WEEK}])

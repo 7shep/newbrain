@@ -486,6 +486,7 @@ def clean_tile(spec):
 
 
 SAVED_SLUG = re.compile(r"view-[a-z0-9]+(?:-[a-z0-9]+)*")  # a saved panel's name: nothing with dots or slashes
+PIN_SLUG = re.compile(r"pin-[a-z0-9]+(?:-[a-z0-9]+)*")    # a pinned panel's name, the same way
 
 
 def tile_slug(title):
@@ -494,10 +495,10 @@ def tile_slug(title):
     return words or "tile-" + hashlib.sha1(title.encode("utf-8")).hexdigest()[:8]
 
 
-def saved_tile_rel(key):
+def saved_tile_rel(key, slug_re=SAVED_SLUG):
     """The notes path of a saved panel named by a key ("t:view-x") or a path ("tiles/view-x.md"), or None. It must be
     a view- name and an existing generated tile, so text from a model or a request can't name any other file (a
-    pinned tile on the board included)."""
+    pinned tile on the board included). slug_re=PIN_SLUG names a generated pinned panel instead."""
     if not isinstance(key, str):
         return None
     if key.startswith("t:"):
@@ -506,7 +507,7 @@ def saved_tile_rel(key):
         slug = key[6:-3]
     else:
         return None
-    if not SAVED_SLUG.fullmatch(slug):
+    if not slug_re.fullmatch(slug):
         return None
     rel = "tiles/%s.md" % slug
     if not os.path.isfile(os.path.join(NOTES, rel)) or not safe_rel(rel):
@@ -1339,6 +1340,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.commit_touched("brain: pin panel")
         return self.send(200, {"path": new})
 
+    def unpin(self, body):
+        """Take a pinned panel off Today and the board: tiles/pin-*.md moves back to tiles/view-*.md, a saved panel again
+        (Settings -> Saved panels can pin or delete it). Only a generated pin- tile can be named."""
+        with LOCK:
+            rel = saved_tile_rel(body.get("path") if isinstance(body, dict) else None, PIN_SLUG)
+            if not rel:
+                return self.send(400, {"error": "Only a pinned panel can be unpinned."})
+            base = "tiles/view-" + rel[len("tiles/pin-"):-3]
+            new, n = base + ".md", 1
+            while os.path.exists(os.path.join(NOTES, new)):
+                n += 1
+                new = "%s-%d.md" % (base, n)
+            head, sep, rest = read(rel).partition("\n---")
+            write(rel, re.sub(r"^source: .*$", "source: view", head, count=1, flags=re.M) + sep + rest)  # also makes it newest for prune
+            os.replace(os.path.join(NOTES, rel), os.path.join(NOTES, new))
+            TOUCHED.update((rel, new))
+            self.commit_touched("brain: unpin panel")
+        return self.send(200, {"path": new})
+
     def saved_panel(self, body):
         """Delete a saved panel (a generated tiles/view-*.md). No other file can be named."""
         with LOCK:
@@ -1367,6 +1387,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.view(self.body())
             if path == "/api/pin":
                 return self.pin(self.body())
+            if path == "/api/unpin":
+                return self.unpin(self.body())
             if path == "/api/saved-panel":
                 return self.saved_panel(self.body())
             if path == "/api/voice/listener":  # the mic button: start or stop voice-controls

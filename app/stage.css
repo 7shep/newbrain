@@ -65,6 +65,8 @@
 .st-panel { display: grid; gap: 8px; }
 .st-phead { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 0; background: none; border: 0; font: inherit; color: var(--ink); text-align: left; }
 button.st-phead { cursor: pointer; }
+.st-pbar { display: flex; align-items: center; gap: 10px; }
+.st-pbar > .st-phead { flex: 1; min-width: 0; }
 .st-ptitle { flex: 1; min-width: 0; font-weight: 600; font-size: 15px; }
 .st-count { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .st-sum { margin: 0; font-size: 13px; }

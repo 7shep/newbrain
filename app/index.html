@@ -1094,12 +1094,13 @@ const viewAll = (k, n) => `<button class="st-pill sm st-more" type="button" data
 // a progress dial: the orbit's rings, and the bigger one an Ask view generates
 const dial = (pct, colorVar, big) => { pct = Math.max(0, Math.min(100, Number(pct) || 0));
   return `<span class="st-dial${big ? " big" : ""}"><svg class="st-svg" viewBox="0 0 56 56" aria-hidden="true"><circle class="st-track" cx="28" cy="28" r="24"/><circle class="st-arc" cx="28" cy="28" r="24" style="stroke:var(${esc(colorVar)});stroke-dasharray:${RING_C.toFixed(2)};stroke-dashoffset:${(RING_C * (1 - pct / 100)).toFixed(2)}"/></svg><span class="st-pct">${pct}%</span></span>`; };
-function panelHtml(it) {
+function panelHtml(it, unpin) {
   const rows = (it.rows || []).slice(0, 6).map(r => { const [a, b] = Array.isArray(r) ? r : [r];
     return `<div class="st-prow"><span>${esc(a)}</span><span class="st-muted">${esc(b ?? "")}</span></div>`; }).join("");
   const head = `<span class="st-ptitle">${esc(it.title)}</span>${it.count ? `<span class="st-count">${esc(it.count)}</span>` : ""}`;
   const clickable = !/^v:/.test(it.key || "");
-  return `<section class="st-card st-panel">${clickable ? `<button class="st-phead" type="button" data-act="open" data-k="${esc(it.key)}">${head}</button>` : `<div class="st-phead">${head}</div>`}${it.summary ? `<p class="st-muted st-sum">${esc(it.summary)}</p>` : ""}${rows}</section>`;
+  const top = clickable ? `<button class="st-phead" type="button" data-act="open" data-k="${esc(it.key)}">${head}</button>` : `<div class="st-phead">${head}</div>`;
+  return `<section class="st-card st-panel">${unpin && it.path ? `<div class="st-pbar">${top}<button class="st-pill sm" type="button" data-act="unpin" data-path="${esc(it.path)}" aria-label="Unpin ${esc(it.title)}">Unpin</button></div>` : top}${it.summary ? `<p class="st-muted st-sum">${esc(it.summary)}</p>` : ""}${rows}</section>`;
 }
 function renderStage(how) {
   if (!S) return;
@@ -1147,7 +1148,7 @@ function renderStage(how) {
         <div class="st-events">${rows || empty}${gap}</div>
         <p class="st-read" aria-live="polite">Hover a block to inspect · click a day to switch</p></section>`
       // panels pinned from Ask views (tiles/pin-*.md) stay on the generative side under the timeline
-      + BT.items(S, boardOpts()).filter(i => /^t:pin-/.test(i.key)).map(panelHtml).join("");
+      + BT.items(S, boardOpts()).filter(i => /^t:pin-/.test(i.key)).map(i => panelHtml(i, true)).join("");
   }
 
   // right: the orbit of rings, then Actions / Agents / Projects
@@ -1197,6 +1198,12 @@ function renderStage(how) {
     if (l) { l.classList.remove("st-enter"); void l.offsetWidth; l.classList.add("st-enter"); setTimeout(() => l.classList.remove("st-enter"), 400); }
   }
 }
+// Unpin: the panel goes back to Settings -> Saved panels (pin it again or delete it there)
+async function unpinPanel(btn) {
+  if (btn.disabled) return; btn.disabled = true;
+  try { await api("/api/unpin", { path: btn.dataset.path }); toast("Unpinned. It's back in Settings → Saved panels."); await load("act"); }
+  catch (err) { btn.disabled = false; toast(err.message); }
+}
 async function lockFocus(btn) {
   const body = { action: "add", id: crypto.randomUUID().replace(/-/g, "").slice(0, 16), text: `Focus block ${btn.dataset.start}–${btn.dataset.end}`, date: BrainDaily.day() };
   btn.disabled = true;
@@ -1216,6 +1223,7 @@ stage.addEventListener("click", e => {
   else if (a === "home") setView({ mode: "today" }, true);
   else if (a === "pin") pinPanels(el);
   else if (a === "lock") lockFocus(el);
+  else if (a === "unpin") unpinPanel(el);
 });
 stage.addEventListener("change", async e => {  // a daily task ticked in the Actions list
   const cb = e.target;
