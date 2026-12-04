@@ -2,7 +2,40 @@
 
 [![tests](https://github.com/7shep/newbrain/actions/workflows/tests.yml/badge.svg)](https://github.com/7shep/newbrain/actions/workflows/tests.yml)
 
-Alex's fork of [zacfink/brain](https://github.com/zacfink/brain), with Claude Code hooks, calendar context, automatic session notes, and local math rendering.
+## About this fork
+
+This is Alex's fork of [zacfink/brain](https://github.com/zacfink/brain). Most of what makes Brain work comes from
+upstream and is reused as-is:
+
+- **The notes system:** the folder of plain markdown notes, its formats ([FORMATS.md](FORMATS.md)), the index
+  `build.py` generates, session notes, capture, habits, notes to self, people and projects.
+- **The phone app** (`mobile/`): the home-screen app backed by a private GitHub repo and its sync queue, with only small
+  additions here (daily tasks, answering voice questions through `claude -p`).
+
+What this fork changes is mostly the desktop app and what runs around it:
+
+- **A new home screen, the Split Focus Stage.** The left side is generative: a 4-day timeline by default, and Claude's
+  answer with its own widgets (a progress ring, a timed plan, a checklist) when you ask something. The right side is
+  constant: rings for daily tasks, study focus and routines (plus a Test / Assign ring on days something is due) and
+  Actions / Agents / Projects tabs. The full tile board is still one click away under All panels.
+- **Ask your notes and Arrange:** Claude builds a view around a question, saves the panels it composes and reuses them,
+  and can re-rank the board. Ask reads the notes read-only.
+- **Voice:** [voice-controls](https://github.com/7shep/voice-controls) drives the page ("show me …", "pin that",
+  "go back"), with a mic button to start and stop the listener.
+- **Study sessions and daily tasks:** a study timer with session history, and a daily checklist generated from study
+  and weekly routine preferences.
+- **Background agents:** headless Claude Code agents started from the Agents tile, plus buttons for the weekly
+  internship run, checking Gmail for internship replies, drafting LinkedIn posts, a morning dev log, and a clubkit tile
+  with clubkit's MCP tools. Each run commits what it changed in the notes.
+- **Routines and the morning brief:** cloud routines shown in a tile, and the morning brief on the daily list.
+- **Session context:** Claude Code hooks that save session notes and start sessions with calendar context; Up next
+  refreshes hourly.
+- **Themes:** a Glass liquid-glass family, then Alpine, the default (crisp frosted glass over a soft sky, lavender and
+  mint room).
+- **Also:** local LaTeX rendering, the `/wild` and `/apply-internships` skills, a background sync that pulls every minute,
+  and Windows fixes throughout.
+
+Treat the upstream biography and the fictional notes in `example/` as examples, not facts about Alex.
 
 A personal "digital brain" for working with Claude Code: a folder of plain
 markdown notes that Claude reads instead of re-deriving context every session, plus a small local app to browse and
