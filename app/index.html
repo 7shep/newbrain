@@ -1088,7 +1088,7 @@ function renderBoard(how) {
 
 /* ---------- Split Focus Stage (today + ask): app/stage.js computes the data, this draws #stage ---------- */
 const stage = $("stage");
-let stageDay = 0, stageTab = "actions", stageFilter = "all", stageHtml = "";
+let stageDay = 0, stageTab = "actions", stageFilter = "all", stageMore = false, stageHtml = "";
 const RING_C = 2 * Math.PI * 24;
 // the voice pill's words follow the state; drawVoicePill repaints only the pill, renderStage writes the same words
 function voiceState() {
@@ -1129,7 +1129,14 @@ function renderStage(how) {
       ? S.daily.brief.line : `${open} task${open === 1 ? "" : "s"} · ${nEv} event${nEv === 1 ? "" : "s"} today`;
     const cur = S.study && S.study.active;
     const focus = `<button class="st-pill st-focus${cur ? " on" : ""}" type="button" data-act="open" data-k="study">${cur ? `<span class="st-dot st-live" aria-hidden="true"></span>Focusing · ${esc(cur.course || "Study")}` : "Start focus"}</button>`;
-    const dayTabs = days.map((d, i) => `<button class="st-pill st-day${i === stageDay ? " on" : ""}" type="button" data-act="day" data-i="${i}" aria-pressed="${i === stageDay}">${esc(d.label)} <b>${esc(d.num)}</b></button>`).join("");
+    // each day pill carries its event count (amber when an exam or deadline is in it), so an empty Today still shows what's coming
+    const dayTabs = days.map((d, i) => `<button class="st-pill st-day${i === stageDay ? " on" : ""}" type="button" data-act="day" data-i="${i}" aria-pressed="${i === stageDay}" aria-label="${esc(`${d.tag}, ${d.events.length} event${d.events.length === 1 ? "" : "s"}`)}">${esc(d.label)} <b>${esc(d.num)}</b>${d.events.length ? `<i class="st-n${d.events.some(e => e.isAssessment) ? " assess" : ""}">${d.events.length}</i>` : ""}</button>`).join("");
+    // an empty day points at the next thing: a later day in the strip, or else Up next
+    const nextI = days.findIndex((d, i) => i > stageDay && d.events.length), nx = nextI >= 0 && days[nextI].events[0];
+    const later = !nx && ((S.now && S.now.upcoming) || []).find(u => u && String(u.date || "") > days[days.length - 1].date);
+    const empty = nx ? `<button class="st-gap st-next" type="button" data-act="day" data-i="${nextI}">Nothing scheduled · Next: <b>${esc(nx.title)}</b> · ${esc(days[nextI].tag)}${nx.start ? " " + esc(nx.start) : ""}</button>`
+      : later ? `<button class="st-gap st-next" type="button" data-act="open" data-k="next">Nothing in the next 4 days · Next: <b>${esc(later.title || "")}</b> · ${esc(later.date)}</button>`
+      : '<p class="st-muted">Nothing scheduled</p>';
     const rows = day.events.map(ev => {
       const time = ev.start ? `${esc(ev.start)}${ev.end ? "–" + esc(ev.end) : ""}` : "all day";
       const read = ev.start ? `${ev.start}${ev.end ? "–" + ev.end : ""} · ${ev.title}` : ev.title;
@@ -1142,7 +1149,7 @@ function renderStage(how) {
     const gap = day.gap ? `<div class="st-gap"><span>+ ${esc(day.gap.label)} (${esc(day.gap.start)}–${esc(day.gap.end)})</span>${stageDay === 0 && !((S.daily && S.daily.date === today && S.daily.tasks) || []).some(t => t && t.text === `Focus block ${day.gap.start}–${day.gap.end}`) ? `<button class="st-pill sm" type="button" data-act="lock" data-start="${esc(day.gap.start)}" data-end="${esc(day.gap.end)}">Lock focus block</button>` : ""}</div>` : "";
     left = `<header class="st-head"><span class="st-chip">Today</span><h2>${esc(headline)}</h2>${focus}</header>
       <section class="st-card st-timeline"><div class="st-tl-top"><div class="st-days">${dayTabs}</div><span class="st-muted st-tag">${esc(day.tag)} · ${day.events.length} block${day.events.length === 1 ? "" : "s"}</span></div>
-        <div class="st-events">${rows || '<p class="st-muted">Nothing scheduled</p>'}${gap}</div>
+        <div class="st-events">${rows || empty}${gap}</div>
         <p class="st-read" aria-live="polite">Hover a block to inspect · click a day to switch</p></section>`;
   }
 
@@ -1157,18 +1164,20 @@ function renderStage(how) {
   if (stageTab === "agents" && !agents) stageTab = "actions";
   const projects = (Array.isArray(S.projects) ? S.projects : []).filter(p => p && !p.archived);
   const tab = (k, label) => `<button class="st-tab${stageTab === k ? " on" : ""}" type="button" role="tab" aria-selected="${stageTab === k}" data-act="tab" data-tab="${k}">${label}</button>`;
-  const tabs = `<div class="st-tabs" role="tablist">${tab("actions", `Actions (${openN} open)`)}${agents ? tab("agents", `Agents (${agents.filter(a => a.status === "running" || a.status === "queued").length} live)`) : ""}${tab("projects", `Projects (${projects.length})`)}</div>`;
+  const tabs = `<div class="st-tabs" role="tablist">${tab("actions", `Actions · ${openN}`)}${agents ? tab("agents", `Agents · ${agents.filter(a => a.status === "running" || a.status === "queued").length} live`) : ""}${tab("projects", `Projects · ${projects.length}`)}</div>`;
   let body;
   if (stageTab === "actions") {
     const filters = [["all", "All"], ["due", "Due"], ["people", "People"], ["agent", "Agent"]]
       .map(([k, l]) => `<button class="st-pill sm${stageFilter === k ? " on" : ""}" type="button" data-act="filter" data-f="${k}" aria-pressed="${stageFilter === k}">${l}</button>`).join("");
-    const list = items.filter(i => stageFilter === "all" || i.kind === stageFilter).map(i => {
+    const shown = items.filter(i => stageFilter === "all" || i.kind === stageFilter), CAP = 8;
+    const more = shown.length > CAP ? `<button class="st-pill sm st-more" type="button" data-act="more">${stageMore ? "Show less" : `Show ${shown.length - CAP} more`}</button>` : "";
+    const list = (stageMore ? shown : shown.slice(0, CAP)).map(i => {
       const lead = i.dailyId != null
         ? `<input class="st-check" type="checkbox" data-check="${esc(i.dailyId)}" ${i.done ? "checked" : ""} aria-label="Done: ${esc(i.text)}">`
         : '<span class="st-dotsm" aria-hidden="true"></span>';
       return `<div class="st-row st-act${i.done ? " done" : ""}">${lead}<button class="st-atxt" type="button" data-act="item" data-k="${esc(i.openKey || "")}" data-path="${esc(i.openPath || "")}">${esc(i.text)}</button><span class="st-meta${i.isAssessment ? " assess" : ""}">${esc(i.meta)}</span></div>`;
     }).join("");
-    body = `<div class="st-filters">${filters}</div>${list || '<p class="st-muted">Nothing waiting.</p>'}`;
+    body = `<div class="st-filters">${filters}</div>${list || '<p class="st-muted">Nothing waiting.</p>'}${more}`;
   } else if (stageTab === "agents") {
     const newest = agents.slice().sort((a, b) => String(b.finished || b.queued || "").localeCompare(String(a.finished || a.queued || ""))).slice(0, 6);
     body = `<div class="st-filters"><button class="st-pill sm" type="button" data-act="open" data-k="agents">+ New</button></div>` + (newest.map(a => {
@@ -1204,6 +1213,7 @@ stage.addEventListener("click", e => {
   else if (a === "doc") { if (el.dataset.path) openDoc(el.dataset.path); }
   else if (a === "day") { stageDay = Number(el.dataset.i); renderStage("day"); stage.querySelector(`[data-act="day"][data-i="${stageDay}"]`)?.focus(); }
   else if (a === "tab") { stageTab = el.dataset.tab; renderStage("tab"); stage.querySelector(`[data-act="tab"][data-tab="${stageTab}"]`)?.focus(); }
+  else if (a === "more") { stageMore = !stageMore; renderStage("more"); stage.querySelector('[data-act="more"]')?.focus(); }
   else if (a === "filter") { stageFilter = el.dataset.f; renderStage("filter"); stage.querySelector(`[data-act="filter"][data-f="${stageFilter}"]`)?.focus(); }
   else if (a === "home") setView({ mode: "today" }, true);
   else if (a === "pin") pinPanels(el);

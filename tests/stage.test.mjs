@@ -270,7 +270,7 @@ test("actionItems merges daily, nudges, people, internships, and agents and tole
   };
 
   const items = actionItems(S, { today });
-  assert.equal(items.length, 8);
+  assert.equal(items.length, 7);
 
   const byText = Object.fromEntries(items.map(x => [x.text, x]));
   assert.equal(byText["Send quiz slides"].isAssessment, true);
@@ -296,7 +296,7 @@ test("actionItems merges daily, nudges, people, internships, and agents and tole
 
   assert.equal(byText["Acme · SWE"].meta, "apply · 2026-10-30");
   assert.equal(byText["Acme · SWE"].openKey, "intern");
-  assert.equal(byText["Beta"].meta, "check");
+  assert.equal(byText["Beta"], undefined); // "check" internships stay out of Actions
   assert.equal(byText["Gamma · ML"], undefined);
 
   assert.equal(byText["Summarize notes"].kind, "agent");

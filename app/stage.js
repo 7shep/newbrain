@@ -439,14 +439,14 @@
       });
     });
 
-    // 4. Internships in apply or check
+    // 4. Internships to apply to ("check" ones stay in the Internships panel, not here)
     (Array.isArray(S.internships) ? S.internships : []).forEach((r, idx) => {
-      if (!r || (r.group !== "apply" && r.group !== "check")) return;
+      if (!r || r.group !== "apply") return;
       const dl = r.deadline ? String(r.deadline) : "";
       const dlKey = ISO.test(dl) ? dl.slice(0, 10) : "9999-99-99";
       items.push({
         _rank: 7,
-        _sub: r.group === "apply" ? 0 : 1,
+        _sub: 0,
         _dl: dlKey,
         _idx: idx,
         item: {
