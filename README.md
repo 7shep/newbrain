@@ -4,7 +4,7 @@
 
 ## About this fork
 
-This is Alex's fork of [zacfink/brain](https://github.com/zacfink/brain). Most of what makes Brain work comes from
+This is my fork of [zacfink/brain](https://github.com/zacfink/brain). Most of what makes Brain work comes from
 upstream and is reused as-is:
 
 - **The notes system:** the folder of plain markdown notes, its formats ([FORMATS.md](FORMATS.md)), the index
