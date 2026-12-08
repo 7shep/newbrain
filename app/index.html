@@ -523,6 +523,7 @@ a.it-row:hover { background: var(--tile-2); }
     <div class="themes" id="themes"></div>
     <div class="lbl">Cover length</div><div class="seg" id="segCover"></div>
     <div class="lbl">Layout</div><div class="seg" id="segLayout"></div>
+    <div class="lbl">Ask view</div><div class="seg" id="segAsk"></div>
     <div class="lbl">Tile order</div><div class="seg" id="segOrder"></div>
     <div class="lbl">Tiles on the board</div><div class="tpicks" id="tilePicks"></div>
     <div class="lbl">Saved panels</div><div id="savedPanels"></div>
@@ -920,6 +921,8 @@ const BT = window.BrainTiles, board = $("board"), reduceMotion = matchMedia("(pr
 const pref = (k, d) => { try { return localStorage.getItem("brain." + k) || d; } catch { return d; } };
 const setPref = (k, v) => { try { localStorage.setItem("brain." + k, v); } catch {} };
 let coverLen = pref("cover", "medium"), layout = pref("layout", "tiles"), blocks = [], boardSig = "", boardHtml = "", boardW = 0, tileList = [], lastAct = Date.now(), reflowOnClose = false;
+let askLayout = pref("askLayout", "bento");  // Settings → Ask view: bento, spread or hub
+if (!["bento", "spread", "hub"].includes(askLayout)) askLayout = "bento";
 let drawMinis = () => {};  // initMap fills this in once the graph is laid out
 document.fonts?.ready.then(() => BT.fit(board));  // rows were fitted with fallback fonts if the web fonts were still loading
 document.body.classList.toggle("scroll", layout === "scroll");
@@ -1118,34 +1121,57 @@ function renderStage(how) {
   const today = BrainDaily.day(), opts = { today }, ask = view.mode === "ask";
   const days = BrainStage.timelineDays(S, opts), day = days[stageDay] || days[0];
 
-  let left;
+  let left, askMid = "";
   if (ask) {
     const pin = view.panels.some(p => /^t:view-/.test(p.key || "") && !p.pinned);
-    // Claude's generated view: answer + optional ring, a timed plan and a checklist (ticks live in this view only)
-    const w = view.widget || {}, rg = w.ring, assess = BrainStage.isAssessmentText(`${view.title} ${rg ? rg.label : ""}`);
-    const ringBox = rg ? `<div class="st-wring">${dial(rg.pct, assess ? "--extra" : "--accent", true)}<div><b>${esc(rg.label)}</b><small>${esc(rg.detail)}</small></div></div>` : "";
-    const blocks = (w.blocks || []).map(b => `<div class="st-ev st-block"><span class="st-evt"><b>${esc(b.title)}</b>${b.meta ? `<small>${esc(b.meta)}</small>` : ""}</span><span class="st-time">${esc(b.time)}</span></div>`).join("");
+    // Claude's generated view: every piece is a tile (widgets, then panels); bento and hub lift two countdowns and one ring into the header
+    const w = view.widget || {}, rg = w.ring, assess = BrainStage.isAssessmentText(`${view.title} ${rg ? rg.label : ""}`), accent = assess ? "--extra" : "--accent";
+    const topBar = `<div class="st-top"><button class="st-pill" type="button" data-act="home">← Today</button><span class="st-chip st-chip-ask">Ask view</span>${pin ? '<button class="st-pill st-right-pill" type="button" data-act="pin">Pin widget</button>' : ""}</div>`;
+    const ringBox = rg ? `<div class="st-wring">${dial(rg.pct, accent, true)}<div><b>${esc(rg.label)}</b><small>${esc(rg.detail)}</small></div></div>` : "";
+    const plan = (w.blocks || []).map(b => `<div class="st-ev st-block"><span class="st-evt"><b>${esc(b.title)}</b>${b.meta ? `<small>${esc(b.meta)}</small>` : ""}</span><span class="st-time">${esc(b.time)}</span></div>`).join("");
     const checks = (w.checklist || []).map((c, i) => `<label class="st-cpill${c.done ? " done" : ""}"><input class="st-check" type="checkbox" data-wcheck="${i}" ${c.done ? "checked" : ""}><span>${esc(c.label)}</span></label>`).join("");
-    const stats = (w.stats || []).map(s => `<div class="st-card st-stat"><small>${esc(s.label)}</small><b>${esc(s.value)}</b>${s.detail ? `<span class="st-muted">${esc(s.detail)}</span>` : ""}</div>`).join("");
-    // the mood tints the whole page (app/stage.css); "none" or no mood clears it
-    if (w.mood && w.mood !== "none") document.documentElement.dataset.mood = w.mood; else delete document.documentElement.dataset.mood;
-    const ringRow = (w.rings || []).map(r => `<div class="st-card st-rcard">${dial(r.pct, "--accent")}<b>${esc(r.label)}</b><small>${esc(r.detail)}</small></div>`).join("");
-    const cds = (w.countdowns || []).map(c => { const l = cdLeft(c.date, c.time), soon = l.ms >= 0 && l.ms < SOON_MS;
-      return `<div class="st-card st-stat st-cd${soon ? " soon" : ""}"><small>${esc(c.label)}</small><b data-cd data-date="${esc(c.date)}" data-time="${esc(c.time)}">${esc(l.text)}</b><span class="st-muted">${esc(c.date)}${c.time ? " " + esc(c.time) : ""}</span></div>`; }).join("");
     const bars = (w.bars || []).map(b => { const p = clampPct(b.pct);
       return `<div class="st-brow"><span>${esc(b.label)}</span><div class="st-btrack" role="img" aria-label="${esc(`${b.label} ${p}%`)}"><span class="st-bfill" style="width:${p}%"></span></div><small>${esc(b.detail)}</small></div>`; }).join("");
     const reminders = (w.reminders || []).map((r, i) => `<div class="st-rrow"><span>${esc(r.text)}</span><button class="st-pill sm" type="button" data-act="remind" data-i="${i}"${r.added ? " disabled" : ""}>${r.added ? "Added" : "Add to today"}</button></div>`).join("");
     const noteRows = (w.notes || []).map(n => `<button class="st-row st-note" type="button" data-act="doc" data-path="${esc(n.path)}"><span>${esc(String(n.path).split("/").pop().replace(/\.md$/, ""))}</span><span class="st-muted">${esc(n.why)}</span></button>`).join("");
-    // stats, rings, countdowns, bars, reminders, related notes: each drawn only when it has something
-    const widgets = [stats && `<div class="st-widgets">${stats}</div>`, ringRow && `<div class="st-widgets st-wrings2">${ringRow}</div>`,
-      cds && `<div class="st-widgets">${cds}</div>`, bars && `<section class="st-card st-bars">${bars}</section>`,
-      reminders && `<section class="st-card st-reminders">${reminders}</section>`,
-      noteRows && `<section class="st-card st-notes-card"><b class="st-label">Related notes</b>${noteRows}</section>`].filter(Boolean).join("");
-    left = `<div class="st-top"><button class="st-pill" type="button" data-act="home">← Today</button><span class="st-chip st-chip-ask">Voice Ask View</span>${pin ? '<button class="st-pill st-right-pill" type="button" data-act="pin">Pin widget</button>' : ""}</div>
-      <section class="st-card st-answer"><div class="st-ahead"><div><h2>${esc(view.title)}</h2><p>${esc(view.answer)}</p></div>${ringBox}</div>
-        ${blocks ? `<div class="st-events">${blocks}</div>` : ""}${checks ? `<div class="st-checks">${checks}</div>` : ""}</section>
-      ${widgets}
-      ${viewItems().filter(i => i.key !== "answer").map(panelHtml).join("")}`;
+    // the mood tints the whole page (app/stage.css); "none" or no mood clears it
+    if (w.mood && w.mood !== "none") document.documentElement.dataset.mood = w.mood; else delete document.documentElement.dataset.mood;
+    const strip = askLayout !== "spread", opt = (cond, t) => cond ? [t] : [];
+    const cds = (w.countdowns || []).map(c => { const l = cdLeft(c.date, c.time); return { c, l, soon: l.ms >= 0 && l.ms < SOON_MS }; });
+    const ringsAll = w.rings || [], headRing = strip ? (rg || ringsAll[0]) : null;
+    const cdHead = strip ? cds.slice(0, 2) : [], cdRest = cds.slice(cdHead.length);
+    const ringTiles = strip && !rg ? ringsAll.slice(1) : ringsAll;
+    const headAside = cdHead.map(({ c, l, soon }) => `<div class="st-cd st-acd${soon ? " soon" : ""}"><small>${esc(c.label)}</small><b data-cd data-date="${esc(c.date)}" data-time="${esc(c.time)}">${esc(l.text)}</b></div>`).join("")
+      + (headRing ? `<div class="st-wring">${dial(headRing.pct, rg ? accent : "--accent", true)}<div><b>${esc(headRing.label)}</b><small>${esc(headRing.detail)}</small></div></div>` : "");
+    // one entry per widget tile: {size, html}; size is used by bento only
+    const wTiles = [
+      ...(w.stats || []).map(s => ({ size: "s", html: `<div class="st-card st-stat"><small>${esc(s.label)}</small><b>${esc(s.value)}</b>${s.detail ? `<span class="st-muted">${esc(s.detail)}</span>` : ""}</div>` })),
+      ...ringTiles.map(r => ({ size: "s", html: `<div class="st-card st-rcard">${dial(r.pct, "--accent")}<b>${esc(r.label)}</b><small>${esc(r.detail)}</small></div>` })),
+      ...cdRest.map(({ c, l, soon }) => ({ size: "s", html: `<div class="st-card st-stat st-cd${soon ? " soon" : ""}"><small>${esc(c.label)}</small><b data-cd data-date="${esc(c.date)}" data-time="${esc(c.time)}">${esc(l.text)}</b><span class="st-muted">${esc(c.date)}${c.time ? " " + esc(c.time) : ""}</span></div>` })),
+      ...opt(plan, { size: "w", html: `<section class="st-card st-plan"><b class="st-label">Plan</b><div class="st-events">${plan}</div></section>` }),
+      ...opt(checks, { size: "w", html: `<section class="st-card"><b class="st-label">Next steps</b><div class="st-checks">${checks}</div></section>` }),
+      ...opt(bars, { size: "w", html: `<section class="st-card st-bars">${bars}</section>` }),
+      ...opt(reminders, { size: "w", html: `<section class="st-card st-reminders">${reminders}</section>` }),
+      ...opt(noteRows, { size: "w", html: `<section class="st-card st-notes-card"><b class="st-label">Related notes</b>${noteRows}</section>` }),
+    ];
+    const panels = viewItems().filter(i => i.key !== "answer").map(panelHtml);
+    if (askLayout === "spread") {  // the answer card keeps its ring; every widget stacks in the left column, panels go to the middle
+      left = `${topBar}<section class="st-card st-answer"><div class="st-ahead"><div><h2>${esc(view.title)}</h2><p>${esc(view.answer)}</p></div>${ringBox}</div></section><div class="st-wgrid">${wTiles.map(t => `<div class="st-tile st-${t.size}">${t.html}</div>`).join("")}</div>`;
+      askMid = panels.map(p => `<div class="st-tile">${p}</div>`).join("");
+    } else {
+      const headHtml = `<div class="st-atext"><h2>${esc(view.title)}</h2><p>${esc(view.answer)}</p></div><div class="st-aside">${headAside}</div>`;
+      if (askLayout === "hub") {  // the answer sits in the centre; the first eight tiles get fixed cells around it, panels first
+        const POS = [[1, 1], [1, 2], [1, 3], [2, 1], [2, 3], [3, 1], [3, 2], [3, 3]];
+        const placed = [...panels, ...wTiles.map(t => t.html)].map((h, i) => `<div class="st-tile"${i < POS.length ? ` data-hub style="grid-area:${POS[i][0]} / ${POS[i][1]}"` : ""}>${h}</div>`).join("");
+        left = `${topBar}<div class="st-hub"><section class="st-card st-hubc" style="grid-area:2 / 2">${headHtml}</section>${placed}<svg class="st-hublines" aria-hidden="true"></svg></div>`;
+      } else {  // bento: a header strip over a grid; the first panel is the large lead tile
+        // the lead panel opens the grid, the small widgets pack beside it, then the other panels and wide widgets
+        const tile = t => `<div class="st-tile st-${t.size}">${t.html}</div>`, small = wTiles.filter(t => t.size === "s"), wide = wTiles.filter(t => t.size !== "s");
+        const tiles = [...panels.slice(0, 1).map(p => `<div class="st-tile st-l st-lead">${p}</div>`), ...small.map(tile),
+          ...panels.slice(1).map(p => `<div class="st-tile st-w">${p}</div>`), ...wide.map(tile)].join("");
+        left = `${topBar}<section class="st-card st-astrip">${headHtml}</section><div class="st-bento">${tiles}</div>`;
+      }
+    }
   } else {
     const open = ((S.daily && S.daily.date === today && S.daily.tasks) || []).filter(t => t && !t.done).length, nEv = days[0].events.length;
     const headline = S.daily && S.daily.date === today && S.daily.brief && S.daily.brief.line
@@ -1215,15 +1241,31 @@ function renderStage(how) {
     if (projects.length > 6) body += viewAll("projects", projects.length);
   }
 
-  const html = `<div class="st-col st-left">${left}</div>
+  const spread = ask && askLayout === "spread";
+  const html = spread ? `<div class="st-col st-left st-wcol">${left}</div>
+    <div class="st-col st-mid"><div class="st-pgrid">${askMid}</div></div>
+    <nav class="st-mini" aria-label="Today">${rings.map(r => `<button class="st-mring" type="button" data-act="open" data-k="${esc(r.section)}" aria-label="${esc(`${r.label} ${r.pct}%`)}" title="${esc(`${r.label}: ${r.pct}% · ${r.detail}`)}">${dial(r.pct, r.colorVar)}</button>`).join("")}</nav>`
+    : `<div class="st-col st-left">${left}</div>
     <aside class="st-col st-right"><section class="st-glass st-orbit">
       <div class="st-rings${rings.length === 4 ? " four" : ""}">${ringHtml}</div>${tabs}<div class="st-body">${body}</div>
     </section></aside>`;
+  stage.classList.toggle("ask-spread", spread);
+  stage.classList.toggle("ask-hub", ask && askLayout === "hub");  // hub needs the width: the Today side keeps a fixed column
   if (html !== stageHtml) stage.innerHTML = stageHtml = html;
   if (how === "load" && !reduceMotion.matches) {  // a short rise on the left column when the page first shows (or a view switches)
     const l = stage.querySelector(".st-left");
     if (l) { l.classList.remove("st-enter"); void l.offsetWidth; l.classList.add("st-enter"); setTimeout(() => l.classList.remove("st-enter"), 400); }
   }
+  if (ask && askLayout === "hub") requestAnimationFrame(drawHubLines);  // after layout, so the tiles have their boxes
+}
+// hub: a dashed line from the centre card to each placed tile (only while the hub is showing)
+function drawHubLines() {
+  const hub = stage.querySelector(".st-hub"), svg = hub && hub.querySelector(".st-hublines");
+  if (!svg || askLayout !== "hub" || view.mode !== "ask") return;
+  const base = hub.getBoundingClientRect(), mid = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2 - base.left, r.top + r.height / 2 - base.top]; };
+  const [cx, cy] = mid(hub.querySelector(".st-hubc"));
+  svg.setAttribute("viewBox", `0 0 ${base.width} ${base.height}`);
+  svg.innerHTML = [...hub.querySelectorAll(":scope > [data-hub]")].map(t => { const [x, y] = mid(t); return `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}"/>`; }).join("");
 }
 // Unpin: the panel goes back to Settings -> Saved panels (pin it again or delete it there)
 async function unpinPanel(btn) {
@@ -1282,6 +1324,7 @@ stage.addEventListener("change", async e => {  // a daily task ticked in the Act
   if (r && rd) rd.textContent = r.dataset.read;
 }));
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (board.clientWidth !== boardW) renderBoard("resize"); }, 150); });
+addEventListener("resize", () => { if (askLayout === "hub" && view.mode === "ask") requestAnimationFrame(drawHubLines); });
 document.addEventListener("brain-theme", () => renderBoard("resize"));
 function setLayout(v) {
   layout = v; setPref("layout", v); document.body.classList.toggle("scroll", v === "scroll");
@@ -1380,6 +1423,7 @@ function drawSettings() {
   const seg = (vals, on) => vals.map(([v, l]) => `<button data-v="${v}" class="${v === on ? "on" : ""}">${l}</button>`).join("");
   $("segCover").innerHTML = seg([["short", "Short"], ["medium", "Medium"], ["long", "Long"]], coverLen);
   $("segLayout").innerHTML = seg([["tiles", "Tiles"], ["scroll", "Scroll"]], layout);
+  $("segAsk").innerHTML = seg([["bento", "Bento"], ["spread", "Spread"], ["hub", "Hub"]], askLayout);
   $("segOrder").innerHTML = seg([["auto", "By urgency"], ["mine", "As I moved them"]], S?.layout?.length ? "mine" : "auto");
   // every tile, hidden ones too; lit = on the board. Saved in claude/layout.json, so the phone hides the same ones.
   const off = new Set(S?.hidden || []), all = S ? BT.items(S, { all: true, graphSummary: S.graph && { nodes: S.graph.nodes } }) : [];
@@ -1423,6 +1467,7 @@ $("savedPanels").onclick = async e => {  // Pin to board, or Delete, for a panel
   } catch (err) { toast(err.message, false, 6000); b.disabled = false; }
 };
 $("segLayout").onclick = e => { const b = e.target.closest("button"); if (!b || b.dataset.v === layout) return; setLayout(b.dataset.v); drawSettings(); };
+$("segAsk").onclick = e => { const b = e.target.closest("button"); if (!b || b.dataset.v === askLayout) return; askLayout = b.dataset.v; setPref("askLayout", askLayout); drawSettings(); if (view.mode === "ask") renderStage("load"); };
 
 // Dynamic Island: "Agents" at rest (a count read as N running); stretches with a pulsing dot while one works; "Done ✓"; click drops the run list.
 const island = $("island");
