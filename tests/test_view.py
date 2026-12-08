@@ -124,9 +124,11 @@ class ViewTest(unittest.TestCase):
             status, data = self.post("/api/view", {"q": "x", "items": ITEMS})
         self.assertEqual(status, 200, data)
         self.assertEqual(data["widget"], {"ring": {"label": "Readiness", "pct": 100, "detail": "4 of 6 topics"},
-                                          "stats": [{"label": "Days left", "value": "5", "detail": "to final"}],
+                                          "rings": [], "stats": [{"label": "Days left", "value": "5", "detail": "to final"}],
+                                          "bars": [], "countdowns": [],
                                           "blocks": [{"time": "20:00", "title": "Finish Q4", "meta": "35m"}],
-                                          "checklist": [{"label": "Review notes", "done": True}, {"label": "Drill", "done": False}]})
+                                          "checklist": [{"label": "Review notes", "done": True}, {"label": "Drill", "done": False}],
+                                          "notes": [], "reminders": [], "mood": "none"})
         bad = {"ring": {"label": "R", "pct": True, "detail": ""}, "blocks": [], "checklist": []}
         with patch.object(server, "claude_json", return_value={"title": "T", "answer": "A.", "panels": [], "widget": bad}):
             self.assertIsNone(self.post("/api/view", {"q": "x", "items": ITEMS})[1]["widget"])
@@ -135,6 +137,37 @@ class ViewTest(unittest.TestCase):
         with patch.object(server, "claude_json", return_value={"title": "T", "answer": "A.", "panels": [], "widget": many}):
             stats = self.post("/api/view", {"q": "x", "items": ITEMS})[1]["widget"]["stats"]
         self.assertEqual([s["label"] for s in stats], ["S0", "S1", "S2", "S3"])  # capped at 4
+
+    # a3. the newer widget parts: rings clamp and reject bools, bars cap at 6, countdowns must parse, notes must exist
+    # inside the notes folder, reminders need text, and an unknown mood becomes "none"
+    def test_a3_new_widget_parts_are_cleaned(self):
+        self.put("classes/x/topic-map.md", "# Map")
+        self.put(".git/x.md", "secret")
+        widget = {"rings": [{"label": "Redo", "pct": 140, "detail": "6 of 8"}, {"label": "Bool", "pct": True, "detail": ""},
+                            {"label": "Low", "pct": -5, "detail": "x"}, {"label": "Four", "pct": 1, "detail": ""}],
+                  "bars": [{"label": "B%d" % i, "pct": i * 10, "detail": ""} for i in range(8)],
+                  "countdowns": [{"label": "Bad", "date": "2026-13-40", "time": ""}, {"label": "Late", "date": "2026-12-20", "time": "25:00"},
+                                 {"label": "Exam", "date": "2026-12-20", "time": "09:30"}],
+                  "notes": [{"path": "classes/x/topic-map.md", "why": "Course\nmap"}, {"path": "../secret.md", "why": ""},
+                            {"path": ".git/x.md", "why": ""}, {"path": "missing.md", "why": ""}, {"path": "a.txt", "why": ""}],
+                  "reminders": [{"text": "  "}, {"text": "Email Prof"}],
+                  "mood": "urgent"}
+        w = self.widget_of(widget)
+        self.assertEqual(w["rings"], [{"label": "Redo", "pct": 100, "detail": "6 of 8"}, {"label": "Low", "pct": 0, "detail": "x"},
+                                      {"label": "Four", "pct": 1, "detail": ""}])
+        self.assertEqual([b["label"] for b in w["bars"]], ["B0", "B1", "B2", "B3", "B4", "B5"])
+        self.assertEqual(w["countdowns"], [{"label": "Exam", "date": "2026-12-20", "time": "09:30"}])
+        self.assertEqual(w["notes"], [{"path": "classes/x/topic-map.md", "why": "Course map"}])
+        self.assertEqual(w["reminders"], [{"text": "Email Prof"}])
+        self.assertEqual(w["mood"], "urgent")
+        self.assertIsNone(self.widget_of({"mood": "party"}))  # an unknown mood on nothing else draws nothing
+        self.assertEqual(self.widget_of({"mood": "urgent"})["mood"], "urgent")  # a mood alone is still a widget
+
+    def widget_of(self, widget):
+        with patch.object(server, "claude_json", return_value={"title": "T", "answer": "A.", "panels": [], "widget": widget}):
+            status, data = self.post("/api/view", {"q": "x", "items": ITEMS})
+        self.assertEqual(status, 200, data)
+        return data["widget"]
 
     # k2. the generative-ui skill is read on every ask: frontmatter dropped, body appended; a missing file gives VIEW_SYSTEM
     def test_k2_view_system_appends_the_skill_body(self):

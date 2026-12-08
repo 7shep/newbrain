@@ -159,3 +159,34 @@ button.st-row { cursor: pointer; }
   .st-row:hover, .st-ev:hover, .st-ring:hover, .st-act:hover .st-atxt { transform: none !important; }
 }
 .st-more { justify-self: center; margin-top: 4px; }
+
+/* the Ask view's rings, bars, countdowns, reminders and related notes */
+.st-wrings2 { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.st-rcard { display: grid; justify-items: center; gap: 4px; padding: 14px 12px; text-align: center; }
+.st-rcard b { font-size: 13px; }
+.st-rcard small { font-size: 12px; color: var(--muted); }
+.st-bars { display: grid; gap: 12px; }
+.st-brow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; align-items: center; gap: 12px; font-size: 13px; }
+.st-brow > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-brow small { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.st-btrack { height: 8px; border-radius: 999px; background: var(--tile-3, var(--tile-2)); overflow: hidden; }
+.st-bfill { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .8s var(--ease, ease); }
+.st-cd.soon b { color: var(--extra); }
+.st-cd small { font-size: 12px; color: var(--muted); }
+.st-rrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 7px 12px; border-radius: 12px; background: var(--tile-3, var(--tile-2)); font-size: 13px; }
+.st-rrow > span { min-width: 0; overflow-wrap: anywhere; }
+.st-rrow .st-pill:disabled { opacity: .6; cursor: default; }
+.st-note { width: 100%; box-sizing: border-box; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.st-note > span:first-child { font-weight: 600; font-size: 13px; white-space: nowrap; }
+.st-note .st-muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+
+/* the mood tint: a fixed layer under the content (::after paints over the room's ::before) */
+html[data-mood] body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; transition: opacity .6s; }
+html[data-mood="calm"] body::after { background: radial-gradient(circle at 20% 0%, rgba(40, 180, 190, .24), transparent 62%), radial-gradient(circle at 90% 100%, rgba(60, 120, 220, .18), transparent 60%); }
+html[data-mood="focus"] body::after { background: radial-gradient(circle at 80% 0%, rgba(130, 90, 230, .22), transparent 60%); }
+html[data-mood="urgent"] body::after { background: radial-gradient(circle at 50% 0%, rgba(230, 60, 50, .24), transparent 60%), radial-gradient(circle at 100% 100%, rgba(240, 170, 40, .16), transparent 55%); }
+html[data-mood="warm"] body::after { background: radial-gradient(circle at 10% 100%, rgba(240, 140, 60, .22), transparent 60%), radial-gradient(circle at 90% 10%, rgba(230, 90, 130, .16), transparent 55%); }
+html[data-mood="night"] body::after { background: radial-gradient(circle at 50% 110%, rgba(40, 30, 110, .28), transparent 65%); }
+@media (prefers-reduced-motion: reduce) { html[data-mood] body::after { transition: none; } }
+.st-reminders { display: grid; gap: 8px; }
+.st-notes-card { display: grid; gap: 8px; }

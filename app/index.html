@@ -956,6 +956,7 @@ function cleanPanels(list) {
 }
 function setView(v, focusBoard) {
   view = v;  // now: voice commands read it before the new tiles are drawn
+  if (v.mode !== "ask") delete document.documentElement.dataset.mood;  // the mood tint belongs to Ask views only
   syncViewUi();
   const motion = !reduceMotion.matches && !document.hidden && board.querySelector(".bt");
   const show = () => {
@@ -1092,6 +1093,18 @@ const viewAll = (k, n) => `<button class="st-pill sm st-more" type="button" data
 // a progress dial: the orbit's rings, and the bigger one an Ask view generates
 const dial = (pct, colorVar, big) => { pct = Math.max(0, Math.min(100, Number(pct) || 0));
   return `<span class="st-dial${big ? " big" : ""}"><svg class="st-svg" viewBox="0 0 56 56" aria-hidden="true"><circle class="st-track" cx="28" cy="28" r="24"/><circle class="st-arc" cx="28" cy="28" r="24" style="stroke:var(${esc(colorVar)});stroke-dasharray:${RING_C.toFixed(2)};stroke-dashoffset:${(RING_C * (1 - pct / 100)).toFixed(2)}"/></svg><span class="st-pct">${pct}%</span></span>`; };
+const clampPct = v => Math.max(0, Math.min(100, Number(v) || 0));
+// a countdown's time left from the local clock; a deadline with no time counts to the end of its day
+function cdLeft(date, time) {
+  const at = new Date(`${date}T${time || "23:59"}:00`).getTime();
+  if (Number.isNaN(at)) return { text: "", ms: NaN };
+  const ms = at - Date.now();
+  if (ms < 0) return { text: "Passed", ms };
+  if (ms < 60000) return { text: "Now", ms };
+  const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60;
+  return { text: d ? `${d}d ${h}h` : `${h}h ${m}m`, ms };
+}
+const SOON_MS = 48 * 36e5;  // a countdown under 48 hours gets the accent colour
 function panelHtml(it, unpin) {
   const rows = (it.rows || []).slice(0, 6).map(r => { const [a, b] = Array.isArray(r) ? r : [r];
     return `<div class="st-prow"><span>${esc(a)}</span><span class="st-muted">${esc(b ?? "")}</span></div>`; }).join("");
@@ -1114,10 +1127,24 @@ function renderStage(how) {
     const blocks = (w.blocks || []).map(b => `<div class="st-ev st-block"><span class="st-evt"><b>${esc(b.title)}</b>${b.meta ? `<small>${esc(b.meta)}</small>` : ""}</span><span class="st-time">${esc(b.time)}</span></div>`).join("");
     const checks = (w.checklist || []).map((c, i) => `<label class="st-cpill${c.done ? " done" : ""}"><input class="st-check" type="checkbox" data-wcheck="${i}" ${c.done ? "checked" : ""}><span>${esc(c.label)}</span></label>`).join("");
     const stats = (w.stats || []).map(s => `<div class="st-card st-stat"><small>${esc(s.label)}</small><b>${esc(s.value)}</b>${s.detail ? `<span class="st-muted">${esc(s.detail)}</span>` : ""}</div>`).join("");
+    // the mood tints the whole page (app/stage.css); "none" or no mood clears it
+    if (w.mood && w.mood !== "none") document.documentElement.dataset.mood = w.mood; else delete document.documentElement.dataset.mood;
+    const ringRow = (w.rings || []).map(r => `<div class="st-card st-rcard">${dial(r.pct, "--accent")}<b>${esc(r.label)}</b><small>${esc(r.detail)}</small></div>`).join("");
+    const cds = (w.countdowns || []).map(c => { const l = cdLeft(c.date, c.time), soon = l.ms >= 0 && l.ms < SOON_MS;
+      return `<div class="st-card st-stat st-cd${soon ? " soon" : ""}"><small>${esc(c.label)}</small><b data-cd data-date="${esc(c.date)}" data-time="${esc(c.time)}">${esc(l.text)}</b><span class="st-muted">${esc(c.date)}${c.time ? " " + esc(c.time) : ""}</span></div>`; }).join("");
+    const bars = (w.bars || []).map(b => { const p = clampPct(b.pct);
+      return `<div class="st-brow"><span>${esc(b.label)}</span><div class="st-btrack" role="img" aria-label="${esc(`${b.label} ${p}%`)}"><span class="st-bfill" style="width:${p}%"></span></div><small>${esc(b.detail)}</small></div>`; }).join("");
+    const reminders = (w.reminders || []).map((r, i) => `<div class="st-rrow"><span>${esc(r.text)}</span><button class="st-pill sm" type="button" data-act="remind" data-i="${i}"${r.added ? " disabled" : ""}>${r.added ? "Added" : "Add to today"}</button></div>`).join("");
+    const noteRows = (w.notes || []).map(n => `<button class="st-row st-note" type="button" data-act="doc" data-path="${esc(n.path)}"><span>${esc(String(n.path).split("/").pop().replace(/\.md$/, ""))}</span><span class="st-muted">${esc(n.why)}</span></button>`).join("");
+    // stats, rings, countdowns, bars, reminders, related notes: each drawn only when it has something
+    const widgets = [stats && `<div class="st-widgets">${stats}</div>`, ringRow && `<div class="st-widgets st-wrings2">${ringRow}</div>`,
+      cds && `<div class="st-widgets">${cds}</div>`, bars && `<section class="st-card st-bars">${bars}</section>`,
+      reminders && `<section class="st-card st-reminders">${reminders}</section>`,
+      noteRows && `<section class="st-card st-notes-card"><b class="st-label">Related notes</b>${noteRows}</section>`].filter(Boolean).join("");
     left = `<div class="st-top"><button class="st-pill" type="button" data-act="home">← Today</button><span class="st-chip st-chip-ask">Voice Ask View</span>${pin ? '<button class="st-pill st-right-pill" type="button" data-act="pin">Pin widget</button>' : ""}</div>
       <section class="st-card st-answer"><div class="st-ahead"><div><h2>${esc(view.title)}</h2><p>${esc(view.answer)}</p></div>${ringBox}</div>
         ${blocks ? `<div class="st-events">${blocks}</div>` : ""}${checks ? `<div class="st-checks">${checks}</div>` : ""}</section>
-      ${stats ? `<div class="st-widgets">${stats}</div>` : ""}
+      ${widgets}
       ${viewItems().filter(i => i.key !== "answer").map(panelHtml).join("")}`;
   } else {
     const open = ((S.daily && S.daily.date === today && S.daily.tasks) || []).filter(t => t && !t.done).length, nEv = days[0].events.length;
@@ -1204,6 +1231,21 @@ async function unpinPanel(btn) {
   try { await api("/api/unpin", { path: btn.dataset.path }); toast("Unpinned. It's back in Settings → Saved panels."); await load("act"); }
   catch (err) { btn.disabled = false; toast(err.message); }
 }
+// a reminder from an Ask view becomes a daily task for today; the pill then reads Added
+async function remindToday(btn) {
+  const r = view.widget?.reminders?.[+btn.dataset.i];
+  if (!r || r.added || btn.disabled) return;
+  const body = { action: "add", id: crypto.randomUUID().replace(/-/g, "").slice(0, 16), text: r.text, date: BrainDaily.day() };
+  btn.disabled = true;
+  try { await api("/api/daily", body); S.daily = BrainDaily.apply(S.daily, body); r.added = true; renderDaily(); renderStage("act"); toast("Added to today"); await load("act"); }
+  catch (err) { btn.disabled = false; toast(err.message); }
+}
+// the countdowns re-count each minute while an Ask view is open: only their text changes, the stage isn't redrawn
+setInterval(() => {
+  if (view.mode !== "ask") return;
+  stage.querySelectorAll("[data-cd]").forEach(b => { const l = cdLeft(b.dataset.date, b.dataset.time);
+    b.textContent = l.text; b.closest(".st-cd")?.classList.toggle("soon", l.ms >= 0 && l.ms < SOON_MS); });
+}, 60000);
 async function lockFocus(btn) {
   const body = { action: "add", id: crypto.randomUUID().replace(/-/g, "").slice(0, 16), text: `Focus block ${btn.dataset.start}–${btn.dataset.end}`, date: BrainDaily.day() };
   btn.disabled = true;
@@ -1223,6 +1265,7 @@ stage.addEventListener("click", e => {
   else if (a === "home") setView({ mode: "today" }, true);
   else if (a === "pin") pinPanels(el);
   else if (a === "lock") lockFocus(el);
+  else if (a === "remind") remindToday(el);
   else if (a === "unpin") unpinPanel(el);
 });
 stage.addEventListener("change", async e => {  // a daily task ticked in the Actions list
