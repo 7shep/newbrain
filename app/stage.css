@@ -130,6 +130,11 @@ button.st-row { cursor: pointer; }
 .st-wring { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 18px; background: var(--tile-3, var(--tile-2)); }
 .st-wring b { display: block; font-size: 13px; }
 .st-wring small { display: block; font-size: 12px; color: var(--muted); }
+.st-widgets { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
+.st-stat { display: grid; gap: 4px; padding: 14px 16px; }
+.st-stat small { font-size: 12px; color: var(--muted); }
+.st-stat b { font-family: var(--display); font-size: 24px; font-weight: 600; line-height: 1.1; }
+.st-stat span { font-size: 12px; }
 .st-dial.big, .st-dial.big .st-svg { width: 80px; height: 80px; }
 .st-dial.big .st-pct { font-size: 15px; }
 .st-block { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 16px; cursor: default; }

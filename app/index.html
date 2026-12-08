@@ -1113,9 +1113,11 @@ function renderStage(how) {
     const ringBox = rg ? `<div class="st-wring">${dial(rg.pct, assess ? "--extra" : "--accent", true)}<div><b>${esc(rg.label)}</b><small>${esc(rg.detail)}</small></div></div>` : "";
     const blocks = (w.blocks || []).map(b => `<div class="st-ev st-block"><span class="st-evt"><b>${esc(b.title)}</b>${b.meta ? `<small>${esc(b.meta)}</small>` : ""}</span><span class="st-time">${esc(b.time)}</span></div>`).join("");
     const checks = (w.checklist || []).map((c, i) => `<label class="st-cpill${c.done ? " done" : ""}"><input class="st-check" type="checkbox" data-wcheck="${i}" ${c.done ? "checked" : ""}><span>${esc(c.label)}</span></label>`).join("");
+    const stats = (w.stats || []).map(s => `<div class="st-card st-stat"><small>${esc(s.label)}</small><b>${esc(s.value)}</b>${s.detail ? `<span class="st-muted">${esc(s.detail)}</span>` : ""}</div>`).join("");
     left = `<div class="st-top"><button class="st-pill" type="button" data-act="home">← Today</button><span class="st-chip st-chip-ask">Voice Ask View</span>${pin ? '<button class="st-pill st-right-pill" type="button" data-act="pin">Pin widget</button>' : ""}</div>
       <section class="st-card st-answer"><div class="st-ahead"><div><h2>${esc(view.title)}</h2><p>${esc(view.answer)}</p></div>${ringBox}</div>
         ${blocks ? `<div class="st-events">${blocks}</div>` : ""}${checks ? `<div class="st-checks">${checks}</div>` : ""}</section>
+      ${stats ? `<div class="st-widgets">${stats}</div>` : ""}
       ${viewItems().filter(i => i.key !== "answer").map(panelHtml).join("")}`;
   } else {
     const open = ((S.daily && S.daily.date === today && S.daily.tasks) || []).filter(t => t && !t.done).length, nEv = days[0].events.length;
