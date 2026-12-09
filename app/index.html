@@ -1249,6 +1249,7 @@ function renderStage(how) {
     <aside class="st-col st-right"><section class="st-glass st-orbit">
       <div class="st-rings${rings.length === 4 ? " four" : ""}">${ringHtml}</div>${tabs}<div class="st-body">${body}</div>
     </section></aside>`;
+  stage.classList.toggle("ask", ask);  // Ask layouts take the full width (app/stage.css)
   stage.classList.toggle("ask-spread", spread);
   stage.classList.toggle("ask-hub", ask && askLayout === "hub");  // hub needs the width: the Today side keeps a fixed column
   if (html !== stageHtml) stage.innerHTML = stageHtml = html;

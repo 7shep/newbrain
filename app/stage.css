@@ -195,7 +195,7 @@ html[data-mood="night"] body::after { background: radial-gradient(circle at 50% 
 .st-astrip, .st-hubc { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
 .st-atext { flex: 1; min-width: 220px; }
 .st-atext h2 { margin: 0 0 6px; font-family: var(--display); font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
-.st-atext p { margin: 0; white-space: pre-line; line-height: 1.6; font-size: 13px; color: var(--muted); }
+.st-atext p { max-width: 75ch; margin: 0; white-space: pre-line; line-height: 1.6; font-size: 13px; color: var(--muted); }
 .st-aside { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .st-acd { display: grid; gap: 2px; min-width: 110px; padding: 8px 14px; border-radius: 16px; background: var(--tile-3, var(--tile-2)); }
 .st-acd small { font-size: 11px; color: var(--muted); }
@@ -203,8 +203,12 @@ html[data-mood="night"] body::after { background: radial-gradient(circle at 50% 
 .st-acd.soon b { color: var(--extra); }
 .st-aside .st-wring { padding: 8px 12px; }
 
-/* bento: 4 columns; s = 1 column, w = 2 columns, l = 2 columns x 2 rows */
-.st-bento { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: row dense; grid-auto-rows: minmax(88px, auto); gap: 12px; }
+/* every Ask layout uses the full window (Today keeps its narrower column), with Today's orbit at a fixed width */
+.stage.ask { grid-template-columns: minmax(0, 1fr) 380px; max-width: min(100%, 1840px); }
+@media (max-width: 900px) { .stage.ask { grid-template-columns: minmax(0, 1fr); } }
+
+/* bento: as many ~210px columns as fit; s = 1 column, w = 2 columns, l = 2 columns x 2 rows */
+.st-bento { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); grid-auto-flow: row dense; grid-auto-rows: minmax(88px, auto); gap: 12px; }
 .st-bento > .st-tile { height: 100%; box-sizing: border-box; min-width: 0; }
 .st-bento > .st-tile > .st-card { height: 100%; box-sizing: border-box; }
 .st-s { grid-column: span 1; }
@@ -214,9 +218,11 @@ html[data-mood="night"] body::after { background: radial-gradient(circle at 50% 
 @media (max-width: 900px) { .st-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); } .st-l { grid-row: auto; } }
 
 /* spread: widgets stacked on the left, panels across the middle, the Today orbit folded to small dials */
-.stage.ask-spread { grid-template-columns: 320px minmax(0, 1fr) 56px; max-width: min(100%, 1480px); }
+.stage.ask-spread { grid-template-columns: 360px minmax(0, 1fr) 56px; }
 .st-wcol { display: flex; flex-direction: column; gap: 12px; }
-.st-pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; align-items: start; align-content: start; }
+/* masonry columns: a short panel doesn't leave a hole under it the way grid rows do */
+.st-pgrid { columns: 280px; column-gap: 12px; }
+.st-pgrid > .st-tile { break-inside: avoid; margin-bottom: 12px; }
 .st-mid { align-content: start; }
 .st-wgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .st-mini { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 76px; align-self: start; }
@@ -225,10 +231,9 @@ html[data-mood="night"] body::after { background: radial-gradient(circle at 50% 
 @media (max-width: 900px) { .stage.ask-spread { grid-template-columns: minmax(0, 1fr); } .st-mini { flex-direction: row; flex-wrap: wrap; position: static; } }
 
 /* hub: the answer in the centre, tiles around it on a 3 x 3 grid, dashed lines from the centre */
-.stage.ask-hub { grid-template-columns: minmax(0, 1fr) 380px; max-width: min(100%, 1480px); }
 .st-hub { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 18px; align-items: center; }
 .st-hub > .st-tile { position: relative; z-index: 1; min-width: 0; }
 .st-hubc { position: relative; z-index: 1; box-shadow: 0 12px 32px rgb(0 0 0 / .12); }
 .st-hublines { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; overflow: visible; }
 .st-hublines line { stroke: var(--muted); stroke-opacity: .45; stroke-dasharray: 4 5; stroke-width: 1.5; }
-@media (max-width: 900px) { .stage.ask-hub { grid-template-columns: minmax(0, 1fr); } .st-hub { grid-template-columns: minmax(0, 1fr); } .st-hub > .st-tile, .st-hubc { grid-area: auto !important; } .st-hublines { display: none; } }
+@media (max-width: 900px) { .st-hub { grid-template-columns: minmax(0, 1fr); } .st-hub > .st-tile, .st-hubc { grid-area: auto !important; } .st-hublines { display: none; } }
