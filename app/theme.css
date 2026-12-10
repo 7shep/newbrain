@@ -245,6 +245,61 @@ html[data-family="glass"] body::before { content: ""; position: fixed; inset: 0;
 [data-family="swiss"] .cover h3 { text-transform: uppercase; letter-spacing: -.04em; }
 
 
+/* ---------- Stained glass: the board is a leaded window. Lead cames fill the gaps between tiles, each tile is a
+   pane of tinted glass (five hues, cycling), and the room is limestone with pools of coloured light on it. ---------- */
+[data-theme="stained-day"] {
+  --bg: #e6e1d7; --tile: #fbf6ea; --panel: #f8f2e4; --tile-2: #f1eadb; --tile-3: #e8dfcc; --line: rgba(46,42,39,.2);
+  --ink: #1f1a16; --muted: #554b42; --dim: #81766b;
+  --accent: #1f4ea8; --accent-ink: #fbf6ea; --good: #157a52; --good-ink: #fbf6ea; --bad: #b42318; --info: #6b3fa0; --extra: #a8730c;
+  --cover: linear-gradient(160deg, #8e1a30, #5c0f20); --cover-solid: #7a1629; --cover-ink: #fbf1d8;
+  --lead: #2e2a27; --pane-base: #fbf6ea; --pane-mix: 17%; --pane-lit: 9%;
+  --bg-image:
+    radial-gradient(320px 240px at 12% 22%, rgba(184,40,63,.16), transparent 70%),
+    radial-gradient(300px 260px at 88% 30%, rgba(31,78,168,.15), transparent 70%),
+    radial-gradient(380px 260px at 70% 86%, rgba(201,141,18,.18), transparent 70%),
+    radial-gradient(280px 220px at 26% 80%, rgba(21,122,82,.13), transparent 70%),
+    linear-gradient(180deg, #ece8df, #e2dcd0);
+  --tile-shadow: inset 0 1px 0 rgba(255,255,255,.7);
+  --scrim: rgba(30,24,20,.3);
+}
+[data-theme="stained-night"] {
+  --bg: #11121a; --tile: #1b1a22; --panel: #1b1a22; --tile-2: #23212b; --tile-3: #2d2a36; --line: rgba(243,232,208,.13);
+  --ink: #f3e8d0; --muted: #bdb09a; --dim: #857a6a;
+  --accent: #e8b54a; --accent-ink: #1a1206; --good: #5fcf98; --good-ink: #06140d; --bad: #ff8673; --info: #9db8ff; --extra: #c9a2ff;
+  --cover: linear-gradient(160deg, #22348a, #111b4d); --cover-solid: #1a2868; --cover-ink: #f3e8d0;
+  --lead: #08070a; --pane-base: #17151d; --pane-mix: 30%; --pane-lit: 40%;
+  --bg-image:
+    radial-gradient(520px 300px at 50% 100%, rgba(232,181,74,.14), transparent 70%),
+    radial-gradient(320px 240px at 14% 20%, rgba(184,40,63,.12), transparent 70%),
+    radial-gradient(300px 260px at 86% 26%, rgba(31,78,168,.16), transparent 70%),
+    linear-gradient(180deg, #14151f, #0d0e14);
+  --tile-shadow: none;
+  --scrim: rgba(0,0,0,.5);
+}
+[data-family="stained"] {
+  --sans: "Alegreya Sans", "Gill Sans", system-ui, sans-serif; --display: "Grenze Gotisch", Georgia, serif;
+  --ruby: #b8283f; --cobalt: #1f4ea8; --emerald: #157a52; --gold: #c98d12; --violet: #6b3fa0;
+}
+/* Panes: a solid fill on each tile's outline (blocks can be L-shaped, so no rectangular backgrounds). */
+[data-family="stained"] .bt { --pane: var(--cobalt); }
+[data-family="stained"] .bt:nth-child(5n+2) { --pane: var(--ruby); }
+[data-family="stained"] .bt:nth-child(5n+3) { --pane: var(--gold); }
+[data-family="stained"] .bt:nth-child(5n+4) { --pane: var(--emerald); }
+[data-family="stained"] .bt:nth-child(5n) { --pane: var(--violet); }
+/* Lead: a stroke as wide as the board gap, so neighbouring panes share one came. Doubled attribute beats tiles.css. */
+[data-family="stained"][data-family] .bt .bt-outline path {
+  fill: color-mix(in srgb, var(--pane) var(--pane-mix), var(--pane-base)); stroke: var(--lead); stroke-width: 16; stroke-linejoin: round; }
+[data-family="stained"][data-family] .bt:hover .bt-outline path { stroke: var(--lead); fill: color-mix(in srgb, var(--pane) var(--pane-lit), var(--pane-base)); }
+[data-family="stained"][data-family] .bt:has(.r-hero) .bt-outline path { fill: var(--cover-solid); }
+[data-family="stained"][data-family] .bt.drop .bt-outline path { stroke: var(--accent); }
+/* Everything else that is a pane gets a came around it. */
+[data-family="stained"] :is(.tile, .cover, .st-card, .st-glass, .page, .sheet, .drawer, .palette) { border: 4px solid var(--lead); }
+[data-family="stained"] :is(.tile, .cover, .st-card, .st-glass) { border-radius: 10px; }
+[data-family="stained"] .st-head { background-color: color-mix(in srgb, var(--cobalt) var(--pane-mix), var(--pane-base)); }
+[data-family="stained"] .st-orbit { background-color: color-mix(in srgb, var(--ruby) calc(var(--pane-mix) * .6), var(--pane-base)); }
+[data-family="stained"] :is(.seg button.on, .kind.on, .themes .modes button.on, .modes .pill.on) { background: var(--lead); color: #f3e8d0; border-color: var(--lead); }
+[data-theme="stained-night"] :is(.seg button.on, .kind.on, .themes .modes button.on, .modes .pill.on) { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
 /* ---------- Mac glass: translucent tiles over a blurred backdrop. In the Mac app (html.native) the window
    itself is macOS glass, so the page background goes clear and the desktop shows through. ---------- */
 [data-theme="macglass-light"] {

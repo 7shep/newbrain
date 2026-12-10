@@ -18,7 +18,7 @@ vm.runInNewContext(readFileSync(new URL("../app/theme.js", import.meta.url), "ut
 const { resolve, FAMILIES } = win.BrainTheme;
 
 test("unlocked: every family is offered and a pick keeps its family", () => {
-  assert.deepEqual(Object.keys(FAMILIES), ["alpine", "classic", "brain", "glass", "phosphor", "riso", "swiss", "macglass"]);
+  assert.deepEqual(Object.keys(FAMILIES), ["alpine", "classic", "brain", "glass", "phosphor", "riso", "swiss", "stained", "macglass"]);
   assert.equal(resolve("alpine/dark").id, "alpine-dark");
   assert.equal(resolve("swiss/dark").id, "swiss-dark");
   assert.equal(resolve("macglass/dark").id, "macglass-dark");

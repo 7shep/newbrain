@@ -6,7 +6,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ffb547'/%3E%3Ctext x='14.5' y='23' font-size='19' font-family='Georgia' font-weight='700' text-anchor='middle' fill='%231a1204'%3EB%3C/text%3E%3Ccircle cx='25' cy='21.2' r='2.1' fill='%232f855a'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Inter+Tight:wght@400;500;600;700;800;900&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&family=Bodoni+Moda:ital,opsz,wght@0,6..96,700;0,6..96,800;1,6..96,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Inter+Tight:wght@400;500;600;700;800;900&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&family=Bodoni+Moda:ital,opsz,wght@0,6..96,700;0,6..96,800;1,6..96,600&family=Grenze+Gotisch:wght@600;800&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
 
 <style>
 :root {
@@ -1073,7 +1073,7 @@ function renderBoard(how) {
   if (keep) { if (page?.key && how === "act" && sigOf(BT.solve(its, cols, cw, { cover: coverLen, fixed })) !== boardSig) reflowOnClose = true; }
   else blocks = BT.solve(its, cols, cw, { cover: coverLen, fixed });
   const sig = sigOf(blocks), moved = sig !== boardSig; boardSig = sig; boardW = W;
-  const g = { cw, rh: BT.ROW, gap: BT.GAP, cover: coverLen, radius: document.documentElement.dataset.family === "swiss" ? 0 : 20 };  // Swiss is square everywhere
+  const g = { cw, rh: BT.ROW, gap: BT.GAP, cover: coverLen, radius: { swiss: 0, stained: 0 }[document.documentElement.dataset.family] ?? 20 };  // square for Swiss, and for stained glass so the lead closes at every join
   const html = blocks.map((b, i) => {
     const it = byKey[b.key], r = BT.renderBlock(it, b, g);
     return `<div class="bt" data-k="${esc(b.key)}" tabindex="0" role="button" aria-label="Open ${esc(it.title)}" style="grid-column:${r.x0 + 1}/span ${r.c};grid-row:${r.y0 + 1}/span ${r.r};view-transition-name:bt-${esc(b.key)};--i:${Math.min(i, 12)}">${r.html}</div>`;
