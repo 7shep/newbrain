@@ -33,9 +33,9 @@ test("every family resolves under every mode the picker can pass it", () => {
     assert.ok(resolve(`${f}/${m}`).id.startsWith(f + "-"));
 });
 
-test("unknown or empty choice falls back to alpine/auto respecting prefers-color-scheme", () => {
-  assert.deepEqual({ ...resolve(null) }, { family: "alpine", mode: "auto", id: "alpine-light", tone: "light" });
-  assert.deepEqual({ ...resolve("") }, { family: "alpine", mode: "auto", id: "alpine-light", tone: "light" });
+test("unknown or empty choice falls back to stained/auto respecting prefers-color-scheme", () => {
+  assert.deepEqual({ ...resolve(null) }, { family: "stained", mode: "auto", id: "stained-day", tone: "light" });
+  assert.deepEqual({ ...resolve("") }, { family: "stained", mode: "auto", id: "stained-day", tone: "light" });
 
   const darkWin = {
     ...win,
@@ -44,6 +44,6 @@ test("unknown or empty choice falls back to alpine/auto respecting prefers-color
   };
   darkWin.window = darkWin;
   vm.runInNewContext(readFileSync(new URL("../app/theme.js", import.meta.url), "utf8"), darkWin);
-  assert.deepEqual({ ...darkWin.BrainTheme.resolve(null) }, { family: "alpine", mode: "auto", id: "alpine-dark", tone: "dark" });
-  assert.deepEqual({ ...darkWin.BrainTheme.resolve("") }, { family: "alpine", mode: "auto", id: "alpine-dark", tone: "dark" });
+  assert.deepEqual({ ...darkWin.BrainTheme.resolve(null) }, { family: "stained", mode: "auto", id: "stained-night", tone: "dark" });
+  assert.deepEqual({ ...darkWin.BrainTheme.resolve("") }, { family: "stained", mode: "auto", id: "stained-night", tone: "dark" });
 });

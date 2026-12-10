@@ -18,13 +18,13 @@
   const LEGACY = { dark: "classic/dark", light: "classic/light", soft: "classic/softlight" };
   const sysLight = matchMedia("(prefers-color-scheme: light)");
 
-  // "riso/auto" -> { family: "riso", mode: "auto", id: "riso-paper", tone: "light" }. Anything unknown -> alpine/auto,
+  // "riso/auto" -> { family: "riso", mode: "auto", id: "riso-paper", tone: "light" }. Anything unknown -> stained/auto,
   // Alex's default, so a fresh browser or phone starts on it before the shared pick arrives. With LOCK set, the family
   // is always LOCK and a mode it lacks falls back to auto.
   function resolve(choice) {
     let [family, mode] = String(LEGACY[choice] || choice || "").split("/");
     if (LOCK) family = LOCK;
-    const f = FAMILIES[family] || FAMILIES[(family = "alpine")];
+    const f = FAMILIES[family] || FAMILIES[(family = "stained")];
     if (mode === "auto" ? !f.auto : !f.modes[mode]) mode = f.auto ? "auto" : Object.keys(f.modes)[0];
     const m = mode === "auto" ? f.auto[sysLight.matches ? 0 : 1] : mode;
     return { family, mode, id: family + "-" + m, tone: DARK.has(m) ? "dark" : "light" };

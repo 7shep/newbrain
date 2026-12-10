@@ -30,8 +30,8 @@ What this fork changes is mostly the desktop app and what runs around it:
 - **Routines and the morning brief:** cloud routines shown in a tile, and the morning brief on the daily list.
 - **Session context:** Claude Code hooks that save session notes and start sessions with calendar context; Up next
   refreshes hourly.
-- **Themes:** a Glass liquid-glass family, then Alpine, the default (crisp frosted glass over a soft sky, lavender and
-  mint room).
+- **Themes:** a Glass liquid-glass family, Alpine (crisp frosted glass over a soft sky, lavender and
+  mint room), then Stained glass, the default (the board as a leaded window).
 - **Also:** local LaTeX rendering, the `/wild` and `/apply-internships` skills, a background sync that pulls every minute,
   and Windows fixes throughout.
 
@@ -54,7 +54,7 @@ act on them.
 - **Edit in place:** every note, person and project page opens in a side panel with a live markdown preview. ⌘S saves the file.
 - **Reopen anything:** copy the command to resume a past Claude chat, open a project in VS Code, or open its live site.
 - **Map of everything:** if you've run graphify on your notes (`graphify-out/graph.json`), a Map tile draws the knowledge graph in the app's colours. Hover a dot to see its links, click to open its note, use the legend to focus one cluster, or search it: type a few letters and it suggests matching ideas and clusters, then flies to the one you pick.
-- **Themes:** nine families, each with its own modes: Alpine (the default: Light, Dark or Auto, crisp icy frosted glass over a soft sky, lavender and mint room), Classic and Brain (Light, Soft light, Dark, Soft dark, or Auto to follow your system), Glass (Light, Dark or Auto, frosted "liquid glass" tiles, bars and panels floating over a soft, warm room), Mac glass (Light, Dark or Auto: see-through in the Mac app, where the desktop shows through), plus four unique ones, Phosphor, Riso, Swiss and Stained glass (Day, Night or Auto: the board becomes a leaded window, each tile a pane of tinted glass). Pick one in **Settings** on either device (`LOCK` at the top of `app/theme.js` can pin the picker to one family); with **Sync theme** on (the default, a switch on each) the other follows (shared through `claude/theme.json`), and off each keeps its own.
+- **Themes:** nine families, each with its own modes: Alpine (Light, Dark or Auto, crisp icy frosted glass over a soft sky, lavender and mint room), Classic and Brain (Light, Soft light, Dark, Soft dark, or Auto to follow your system), Glass (Light, Dark or Auto, frosted "liquid glass" tiles, bars and panels floating over a soft, warm room), Mac glass (Light, Dark or Auto: see-through in the Mac app, where the desktop shows through), plus four unique ones, Phosphor, Riso, Swiss and Stained glass (the default: Day, Night or Auto; the board becomes a leaded window, each tile a pane of tinted glass, set in Anthropic Sans where it is installed and Alegreya Sans otherwise). Pick one in **Settings** on either device (`LOCK` at the top of `app/theme.js` can pin the picker to one family); with **Sync theme** on (the default, a switch on each) the other follows (shared through `claude/theme.json`), and off each keeps its own.
 - **Everything we've done:** one self-contained note per session, in a full-width timeline.
 - **People & me:** your profile and contacts, in the People tile on the board.
 - **On your phone:** a home-screen app with the cover, Up next, Notes to self, projects, ideas, habits and capture. It works with your laptop off, using a private GitHub repo as the backend. [Set it up →](#on-your-phone)
@@ -436,7 +436,7 @@ lab is due today, and **Actions / Agents / Projects** tabs (each lists the first
 becomes a home button back to Today). The ask bar stays hidden until you press `/` or click the search button; Esc closes
 it, and Esc again returns to Today. The left side is generative and the right side is constant: an answer takes over the left side of the stage with its own widgets (a progress ring when the notes give real numbers, a timed plan, and a checklist you can tick in that view), and **← Today** goes back. Ask views also show 2-4 stat widgets (a label, a short value such as 5d or Tue, and a detail) above the panels. They can also show progress rings and per-item bars, countdowns to deadlines (the remaining time ticks down while the view is open), related notes you can open, reminders you can add to today with one click, and a background tint that matches the question. Settings → Ask view switches the layout between Bento (default: a header strip with the answer, countdowns and ring over a bento grid of widgets and panels), Spread (widgets in a left column, panels across the width, the Today side folded to icons) and Hub (panels around the answer). `.claude/skills/generative-ui/SKILL.md` is loaded into every ask, from the search bar or voice, so edit it to change how views are composed. Clicking a panel Claude generated opens it as a clean page like the built-in ones (a hand-written
 tile still opens its note). New
-browsers default to the **Alpine** theme family; an existing theme pick is kept.
+browsers default to the **Stained glass** theme family; an existing theme pick is kept.
 
 With [voice-controls](https://github.com/7shep/voice-controls) running, the open page also takes spoken commands:
 "Hey Claude, show me …" (or "pull up …") asks, "pin that" pins the saved panels to the board, and "go back" / "all panels" switch

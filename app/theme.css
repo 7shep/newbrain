@@ -277,7 +277,8 @@ html[data-family="glass"] body::before { content: ""; position: fixed; inset: 0;
   --scrim: rgba(0,0,0,.5);
 }
 [data-family="stained"] {
-  --sans: "Alegreya Sans", "Gill Sans", system-ui, sans-serif; --display: "Grenze Gotisch", Georgia, serif;
+  /* Anthropic Sans is used where it is installed (it is not on Google Fonts and can't ship in this public repo); Alegreya Sans otherwise. */
+  --sans: "Anthropic Sans", "Alegreya Sans", "Gill Sans", system-ui, sans-serif; --display: "Grenze Gotisch", Georgia, serif;
   --ruby: #b8283f; --cobalt: #1f4ea8; --emerald: #157a52; --gold: #c98d12; --violet: #6b3fa0;
 }
 /* Panes: a solid fill on each tile's outline (blocks can be L-shaped, so no rectangular backgrounds). */
