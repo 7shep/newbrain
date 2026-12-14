@@ -49,7 +49,6 @@ import study
 import study_discord
 import stats  # noqa: E402  (usage stats from Claude Code transcripts)
 import clubkit  # noqa: E402  (the clubkit tile, and clubkit's MCP tools for agents)
-import devlog  # noqa: E402  (the morning dev log post on the GitHub profile)
 import calendar_sync  # noqa: E402  (now.md's Upcoming from the private calendar feed)
 
 TOKEN = secrets.token_urlsafe(24)
@@ -720,7 +719,6 @@ def state():
         "notes": [slim(d) for d in docs if d["kind"] == "note" and not d["path"].startswith("people/")
                   and d["path"] not in ("me.md", "now.md", "nudges.md", "ideas.md", "inbox.md", "claude/habits.md")],
         "internships": internships(read("internships/tracker.md")),
-        "devlog": bool(devlog.repo(NOTES)),
         "tiles": custom_tiles(),
         "board": board_state(),
         "decisions": build.decisions_due(NOTES, t),
@@ -1013,17 +1011,15 @@ def act_capture(body):
 
 def act_agent(body):
     """Start a headless agent on a task typed in the Agents tile (or the palette's Agent kind),
-    or {"preset": "internships" | "replies" | "linkedin" | "devlog"} for the internship run, reply check, LinkedIn prep
-    or dev log post (the tile's buttons, on the Mac only)."""
+    or {"preset": "internships" | "replies" | "linkedin"} for the internship run, reply check or LinkedIn prep
+    (the tile's buttons, on the Mac only)."""
     preset = body.get("preset")
     presets = {"internships": ("internship run", AGENTS.internships), "replies": ("reply check", AGENTS.replies),
-               "linkedin": ("LinkedIn prep", AGENTS.linkedin), "devlog": ("dev log post", AGENTS.devlog)}
+               "linkedin": ("LinkedIn prep", AGENTS.linkedin)}
     if preset in presets:
         name, start = presets[preset]
         if os.environ.get("BRAIN_AGENTS") == "pending":
             raise ValueError("The %s starts from Brain on the Mac, not the phone." % name)
-        if preset == "devlog" and not devlog.repo(NOTES):
-            raise ValueError("No devlog/profile.md with a Repo: line in these notes.")
         if preset in ("internships", "replies") and not os.path.exists(os.path.join(NOTES, "internships", "tracker.md")):
             raise ValueError("No internships/tracker.md in these notes.")
         if not start():
@@ -1564,16 +1560,10 @@ def publish_graph():
 
 
 def morning(every=300, calendar_every=3600):
-    """While Brain runs: start the morning dev log post (devlog.due decides) and refresh now.md's Upcoming from the
-    calendar hourly, so Up next doesn't depend on a Claude Code session starting."""
+    """While Brain runs: refresh now.md's Upcoming from the calendar hourly, so Up next doesn't depend on a Claude Code session starting."""
     def loop():
         last_calendar = 0
         while True:
-            try:
-                if devlog.due(NOTES, AGENTS.recent(50)):
-                    AGENTS.devlog()
-            except Exception:  # never let one bad check end the timer
-                pass
             if time.time() - last_calendar >= calendar_every:
                 last_calendar = time.time()
                 try:
