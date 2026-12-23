@@ -32,7 +32,7 @@ What this fork changes is mostly the desktop app and what runs around it:
   refreshes hourly.
 - **Themes:** a Glass liquid-glass family, Alpine (crisp frosted glass over a soft sky, lavender and
   mint room), then Stained glass, the default (the board as a leaded window).
-- **Also:** local LaTeX rendering, the `/wild` and `/apply-internships` skills, a background sync that pulls every minute,
+- **Also:** local LaTeX rendering, the `/wild`, `/apply-internships` and [`/paper`](.claude/skills/paper/SKILL.md) skills, a background sync that pulls every minute,
   and Windows fixes throughout.
 
 Treat the upstream biography and the fictional notes in `example/` as examples, not facts about Alex.
